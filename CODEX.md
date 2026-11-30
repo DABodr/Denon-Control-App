@@ -46,8 +46,8 @@ Ouvrir une connexion TCP au port `23`. Envoyer les commandes en ASCII et les ter
 | `TPAN?` | Présélection active | `TPANOFF`, suivi d’un événement sans rapport `SYSDA PCM ZERO` |
 | `OPTPN ?` | Noms des 56 présélections | `OPTPN01` à `OPTPN56`, voir plus bas |
 | `OPTPSTUNER ?` | Indicateur par présélection, probablement le saut de présélection | `OPTPSTUNER01 OFF` … `OPTPSTUNER56 ON` |
-| `TFAN?` | Fréquence FM | Aucune réponse en DAB, en veille comme allumé |
-| `TFANNAME?` | Nom RDS de la station FM | Aucune réponse en DAB, en veille comme allumé |
+| `TFAN?` | Fréquence FM | Aucune réponse en DAB. En FM : `TFAN008860` (88,60 MHz, sur six chiffres en centièmes de MHz) |
+| `TFANNAME?` | Nom RDS de la station FM | Aucune réponse en DAB. En FM sur 88,60 MHz : `TFANNAME` suivi d’espaces, resté vide pendant 10 s (pas de RDS sur cette station, ou délai plus long) |
 | `MV?` | Volume principal | `MV585` (-21,5 dB), puis `MVMAX 80`. Allumé sur le tuner : `MV00`, puis `MVMAX 785` |
 | `MU?` | Sourdine | `MUOFF` |
 | `SSINFFRM ?` | Versions du firmware | `SSINFFRMAVR 3400-1000-9071-9731`, `SSINFFRMDTS 3.90.50.82`, `SSINFFRM END` |
@@ -59,7 +59,9 @@ Ouvrir une connexion TCP au port `23`. Envoyer les commandes en ASCII et les ter
 | `DAENL` | Nom du multiplex | Vide, complété par des espaces | `DAENL M tropolitain 1 ` |
 | `DAFRQ` | Canal et fréquence | Vide | `DAFRQ 9D:208.064MHz`, au format `canal:fréquenceMHz` |
 | `DAQUA` | Qualité de réception | `100` | Entier de 0 à 100, variable d’une lecture à l’autre (par exemple 64, puis 70). Vaut `100` de façon trompeuse pendant le calage |
-| `DAINF` | Informations audio | Vide | `STEREO` une fois le son décodé, vide pendant le calage ou sans réception |
+| `DAINF` | Informations audio | Vide | `STEREO` une fois le son décodé, vide pendant le calage ou sans réception. Peut aussi rester vide alors que le son joue, quand la réception est faible |
+
+L’événement `SYSDA` décrit le signal audio numérique décodé. Il arrive sans requête, souvent après la réponse à une autre commande (`TPAN?`, `MV?`, `SD?`). Valeurs observées : `SYSDA PCM ZERO` en veille, `SYSDA AAC` quand une station DAB joue.
 
 Les champs ne se lisent pas séparément : `DASTN ?`, `DAQUA ?`, `DAFRQ ?` et les autres variantes essayées ne répondent pas. Seul `DA ?` (ou `TMAN?`) renvoie le bloc complet. Les caractères accentués sont remplacés par un espace (`0x20`) : « Métropolitain » devient `M tropolitain`.
 
@@ -117,7 +119,11 @@ Exemple pour `TPAN01` :
 +11,5 s  DAFRQ 9D:208.064MHz / DAQUA 65 / DAINF STEREO      ← valeurs réelles
 ```
 
-Règle pour l’interface : considérer la station comme calée seulement quand `DAINF` est non vide, et afficher « recherche en cours » tant qu’il est vide. Attendre trois lectures identiques de `DA ?` ne suffit pas, car les valeurs provisoires restent stables plusieurs secondes.
+Explication probable : pendant le calage, le tuner essaie tour à tour les multiplex qui diffusent le service, jusqu’à en trouver un qu’il reçoit. Lors d’un rappel de `TPAN01` après un retour de FM, `DAFRQ` est passé par `8B:197.648MHz`, puis `5B:176.640MHz`, puis `9D:208.064MHz`, avec le même `DASTN` et le même `DAENL`. Le nom de multiplex affiché peut donc ne pas correspondre à la fréquence pendant cette recherche.
+
+**Pendant le calage, l’ampli ignore certaines commandes sans renvoyer d’erreur.** `TMANFM` envoyé pendant le calage de Nostalgie+ n’a eu aucun effet, alors qu’il fonctionne depuis une station stable. `TFANDOWN` envoyé depuis un état `No Service` a aussi été ignoré. L’interface doit vérifier l’effet d’une commande par l’événement attendu (`TMANFM`, `TPANnn`, `DASTN`…) et, s’il n’arrive pas, réessayer une fois la station calée ou signaler l’échec.
+
+Règle pour l’interface : considérer la station comme calée quand `DAINF` est non vide, ou quand `SYSDA AAC` est reçu, et afficher « recherche en cours » sinon. `DAINF` seul ne suffit pas : après un retour de FM, NOSTALGIE jouait (`SYSDA AAC`) avec `DAQUA 32` alors que `DAINF` est resté vide pendant plus de 30 s. Attendre trois lectures identiques de `DA ?` ne suffit pas non plus, car les valeurs provisoires restent stables plusieurs secondes.
 
 #### Parcours des 34 présélections
 
@@ -172,10 +178,10 @@ Remarques :
 | Commande | Fonction | Résultat le 30/11/2026 |
 | --- | --- | --- |
 | `PWON` / `PWSTANDBY` | Allumer ou mettre l’ampli en veille | Non testé |
-| `SITUNER` | Sélectionner la source Tuner | Non testé, l’ampli était déjà sur Tuner |
-| `TMANDAB` | Sélectionner la bande DAB | Accepté, sans effet visible car déjà en DAB |
-| `TMANFM` | Sélectionner la bande FM | **Sans effet** : `TMAN?` reste `TMANDAB`. `TMFM`, `TMAN FM` et `TMANAM` n’ont pas eu d’effet non plus |
-| `TFANUP` / `TFANDOWN` | Station suivante ou précédente | **Fonctionne en DAB** : service suivant ou précédent dans l’ordre de `DAODR` (alphabétique : NOSTALGIE → NOSTALGIE 60/70 → Nostalgie+). Envoie `TPANOFF` si une présélection était active. Un premier `TFANUP` a mené à `DASTN No Service` (service listé mais non reçu), et `TFANDOWN` n’a rien fait depuis cet état |
+| `SITUNER` / `SITV` | Sélectionner la source Tuner ou TV | Non testé dans ces essais, l’ampli était déjà sur Tuner. Une version précédente de l’app permettait déjà de choisir TV et FM. `SITV` correspond à l’état relevé en veille |
+| `TMANDAB` | Sélectionner la bande DAB | **Fonctionne** depuis la FM : revient sur la dernière station DAB écoutée et envoie `TPANnn` si c’était une présélection (`TPAN01`), puis les blocs `DA…` du calage |
+| `TMANFM` | Sélectionner la bande FM | **Fonctionne depuis une station DAB stable** : renvoie `TPANOFF`, `TMANFM`, `TMANAUTO`, `TFANNAME` vide, `TFAN000000`, puis `TFAN008860` environ 0,7 s plus tard. **Ignoré pendant un calage DAB.** Les syntaxes `TMFM`, `TMAN FM` et `TMANAM` sont sans effet |
+| `TFANUP` / `TFANDOWN` | Station suivante ou précédente | **Fonctionne en DAB** : service suivant ou précédent dans l’ordre de `DAODR` (alphabétique : NOSTALGIE → NOSTALGIE 60/70 → Nostalgie+). Envoie `TPANOFF` si une présélection était active. Un premier `TFANUP` a mené à `DASTN No Service` (service listé mais non reçu), et `TFANDOWN` a été ignoré depuis cet état. En FM, l’effet de `TFANUP` et `TFANDOWN` (pas de fréquence ou recherche, selon `TMANAUTO` ou `TMANMANUAL`) n’a pas été testé |
 | `TPAN01` à `TPAN34` | Rappeler une présélection | **Fonctionne**. Envoie l’événement `TPANnn`, puis les blocs `DA…` décrits plus haut |
 | `TPANUP` / `TPANDOWN` | Présélection suivante ou précédente | **Fonctionne** (`TPAN10` → `TPAN11` → `TPAN10`) |
 | `TPANMEM` | Enregistrer la station courante dans une présélection | Non testé. Action d’écriture, à réserver à une demande explicite |
@@ -189,14 +195,16 @@ La syntaxe de ce tableau vient du tableau des commandes du PDF, sauf `TPANUP`, `
 
 1. ~~Capturer `DA ?` sur une station DAB audible~~ : fait le 30/11/2026, voir plus haut. [Manuel Denon sur l’écoute DAB](https://manuals.denon.com/AVRX2800H/EU/fr/ZHOBSYafpgmimi.php)
 2. ~~Vérifier les événements lors d’un changement de station et d’un rappel de présélection~~ : fait. Les 34 présélections sont en DAB.
-3. Passer en FM depuis la télécommande ou la façade, puis tester `TFAN?`, `TFANNAME?` et `TMAN?`. Chercher la bonne commande de bande FM, puisque `TMANFM` est sans effet. Vérifier ensuite si rappeler une présélection DAB depuis la FM ramène bien en DAB. [Manuel Denon sur le tuner](https://manuals.denon.com/AVRX2800H/EU/fr/ZHOBSYtabkmgxx.php)
+3. En FM (`TMANFM`, depuis une station DAB stable), tester une station avec RDS pour connaître le format de `TFANNAME`, l’effet de `TFANUP` et `TFANDOWN` en mode `TMANAUTO` et `TMANMANUAL`, et le réglage direct de fréquence. Vérifier si rappeler une présélection DAB depuis la FM ramène directement en DAB (testé seulement avec `TMANDAB`). [Manuel Denon sur le tuner](https://manuals.denon.com/AVRX2800H/EU/fr/ZHOBSYtabkmgxx.php)
 4. Comparer avec l’écran de l’ampli les multiplex et fréquences incohérents (présélections 09 et 22) et les six présélections sans son.
 5. Tester `DAODR MLT` (puis revenir à `ALP`) pour voir l’effet sur l’ordre de `TFANUP`, et vérifier `OPTPSTUNER` (saut de présélection).
 6. Il n’existe toujours pas de commande pour lire la liste complète des services DAB, ni sur le port `23` ni sur le port `8080`. Le catalogue peut se constituer en parcourant les services avec `TFANUP` et en attendant `DAINF` à chaque fois, ce qui prend plusieurs minutes et change la station écoutée. Convenir de cet essai avant de le lancer. Garder la recherche automatique et l’écriture des présélections pour des actions explicites.
 7. Prévoir un petit serveur sur une machine du réseau local, qui dialogue avec le Denon en TCP et sert la page web à l’iPhone et à Windows. Points à respecter :
    - garder une seule connexion au port `23` et se reconnecter en cas de perte ;
    - commencer par l’état de l’ampli, la station courante, le multiplex, la qualité, le volume, la sourdine, les boutons précédent et suivant, et les présélections ;
-   - afficher « recherche en cours » tant que `DAINF` est vide après un changement de station, et ignorer `DAQUA` et `DAFRQ` pendant ce temps ;
+   - afficher « recherche en cours » après un changement de station, jusqu’à `DAINF` non vide ou `SYSDA AAC`, et ignorer `DAQUA` et `DAFRQ` pendant ce temps ;
+   - vérifier chaque commande par l’événement attendu, car l’ampli ignore certaines commandes pendant un calage sans renvoyer d’erreur ;
+   - gérer les deux bandes : en FM, afficher `TFAN` et `TFANNAME` au lieu des champs `DA…` ;
    - relire `DA ?` régulièrement, puisque l’ampli n’envoie rien sans changement de station ;
    - ne pas se fier aux noms d’`OPTPN ?` : garder dans l’app le vrai nom (`DASTN`) relevé lors du dernier rappel de chaque présélection, en utilisant le tableau ci-dessus comme point de départ ;
    - stocker les favoris de l’app localement, et afficher l’état de veille et les champs réellement disponibles.
