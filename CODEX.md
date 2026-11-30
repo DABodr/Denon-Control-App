@@ -46,24 +46,28 @@ Ouvrir une connexion TCP au port `23`. Envoyer les commandes en ASCII et les ter
 | `TPAN?` | Présélection active | `TPANOFF`, suivi d’un événement sans rapport `SYSDA PCM ZERO` |
 | `OPTPN ?` | Noms des 56 présélections | `OPTPN01` à `OPTPN56`, voir plus bas |
 | `OPTPSTUNER ?` | Indicateur par présélection, probablement le saut de présélection | `OPTPSTUNER01 OFF` … `OPTPSTUNER56 ON` |
-| `TFAN?` | Fréquence FM | Aucune réponse en DAB et en veille |
-| `TFANNAME?` | Nom RDS de la station FM | Aucune réponse en DAB et en veille |
-| `MV?` | Volume principal | `MV585` (-21,5 dB), puis `MVMAX 80` |
+| `TFAN?` | Fréquence FM | Aucune réponse en DAB, en veille comme allumé |
+| `TFANNAME?` | Nom RDS de la station FM | Aucune réponse en DAB, en veille comme allumé |
+| `MV?` | Volume principal | `MV585` (-21,5 dB), puis `MVMAX 80`. Allumé sur le tuner : `MV00`, puis `MVMAX 785` |
 | `MU?` | Sourdine | `MUOFF` |
 | `SSINFFRM ?` | Versions du firmware | `SSINFFRMAVR 3400-1000-9071-9731`, `SSINFFRMDTS 3.90.50.82`, `SSINFFRM END` |
 
-| Préfixe de `DA ?` | Champ | Valeur observée en veille |
-| --- | --- | --- |
-| `DASTN` | Nom long de la station | Vide, complété par des espaces |
-| `DAPTY` | Genre du programme | `None` |
-| `DAENL` | Nom du multiplex | Vide, complété par des espaces |
-| `DAFRQ` | Fréquence | Vide |
-| `DAQUA` | Qualité de réception | `100` en veille, valeur à interpréter après un essai en réception |
-| `DAINF` | Informations audio | Vide |
+| Préfixe de `DA ?` | Champ | Valeur observée en veille | Valeur observée en réception |
+| --- | --- | --- | --- |
+| `DASTN` | Nom long de la station | Vide, complété par des espaces | `DASTN NOSTALGIE       `, complété par des espaces |
+| `DAPTY` | Genre du programme | `None` | `None`, ou un genre comme `Oldies Music`, qui peut arriver plusieurs secondes après le calage |
+| `DAENL` | Nom du multiplex | Vide, complété par des espaces | `DAENL M tropolitain 1 ` |
+| `DAFRQ` | Canal et fréquence | Vide | `DAFRQ 9D:208.064MHz`, au format `canal:fréquenceMHz` |
+| `DAQUA` | Qualité de réception | `100` | Entier de 0 à 100, variable d’une lecture à l’autre (par exemple 64, puis 70). Vaut `100` de façon trompeuse pendant le calage |
+| `DAINF` | Informations audio | Vide | `STEREO` une fois le son décodé, vide pendant le calage ou sans réception |
 
-Les essais étaient en lecture seule. La valeur `TPANOFF` décrit la présélection active pendant l’essai. Le contenu des mémoires se lit avec `OPTPN ?`.
+Les champs ne se lisent pas séparément : `DASTN ?`, `DAQUA ?`, `DAFRQ ?` et les autres variantes essayées ne répondent pas. Seul `DA ?` (ou `TMAN?`) renvoie le bloc complet. Les caractères accentués sont remplacés par un espace (`0x20`) : « Métropolitain » devient `M tropolitain`.
 
-Le volume `MVxxx` s’exprime en demi-décibels sur trois chiffres : `MV585` vaut 58,5 sur l’échelle de l’ampli, soit -21,5 dB (valeur - 80). Un volume entier s’écrit sur deux chiffres, par exemple `MV58`.
+Les essais en veille étaient en lecture seule. La valeur `TPANOFF` décrit la présélection active pendant l’essai. Le contenu des mémoires se lit avec `OPTPN ?`.
+
+Le volume `MVxxx` s’exprime en demi-décibels sur trois chiffres : `MV585` vaut 58,5 sur l’échelle de l’ampli, soit -21,5 dB (valeur - 80). Un volume entier s’écrit sur deux chiffres, par exemple `MV58`. `MVMAX` change selon l’état (`80` en veille, `785` allumé) : il faut le relire au lieu de le supposer fixe. L’API HTTP affiche `--` pour le volume minimal (`MV00`).
+
+Autres requêtes de lecture essayées sans réponse : `DADLS ?`, `DARTX ?`, `DATXT ?`, `DABIT ?`, `DASTS ?`, `DALST ?`, `DASRV ?`, `TPANNAME?`, `OPTPN01 ?`, `SSTPN ?`, `NSE`, `NSA`, ainsi que `TMAN ?`, `TPAN ?` et `TFAN ?` avec espace. `SSFUN ?` renvoie les noms personnalisés des sources (`SSFUNBD Blu-ray`, `SSFUNGAME1 PlayStation 5`…), sans le tuner.
 
 ### Présélections (relevé du 30/11/2026)
 
@@ -86,30 +90,115 @@ Le volume `MVxxx` s’exprime en demi-décibels sur trois chiffres : `MV585` vau
 
 Les présélections 35 à 56 contiennent toutes `009010`, qui semble correspondre à un emplacement vide. `OPTPSTUNER ?` renvoie `OFF` pour 01 à 34 et `ON` pour 35 à 56. Il s’agit probablement du réglage « sauter cette présélection », puisque l’ampli déclare une fonction `SetPresetSkip`. À confirmer avant de s’en servir pour masquer les emplacements vides.
 
-La bande (FM ou DAB) de chaque présélection n’apparaît pas dans `OPTPN ?`. Certains noms sont en double (`RTL2 DAB` en 04 et 06, `NRJ` en 13 et 31, `Contact` en 24 et 29), peut-être une version FM et une version DAB de la même station.
+La bande (FM ou DAB) de chaque présélection n’apparaît pas dans `OPTPN ?`. Le parcours du 30/11/2026 (voir plus bas) montre que les 34 présélections remplies sont toutes en DAB.
 
-### Commandes documentées à valider en réception
+**Les noms d’`OPTPN ?` ne sont pas fiables.** Pour environ 13 présélections sur 34, le nom ne correspond pas à la station réellement rappelée (par exemple 08 `NRJ+` donne RFI PARIS, 20 `FIP` donne RTL2 DAB+). Ces noms semblent être des étiquettes qui ne sont pas mises à jour quand la mémoire change. Le vrai nom de la station ne s’obtient qu’avec `DASTN` après un rappel.
 
-| Commande | Fonction |
-| --- | --- |
-| `PWON` / `PWSTANDBY` | Allumer ou mettre l’ampli en veille |
-| `SITUNER` | Sélectionner la source Tuner |
-| `TMANDAB` / `TMANFM` | Sélectionner la bande DAB ou FM |
-| `TFANUP` / `TFANDOWN` | Passer à la station suivante ou précédente |
-| `TPAN01` à `TPAN56` | Rappeler une présélection par numéro. La plage est confirmée par `MaxPresets = 56` |
-| `TPANUP` / `TPANDOWN` | Passer à la présélection suivante ou précédente |
-| `TPANMEM` | Enregistrer la station courante dans une présélection. Action d’écriture, à réserver à une demande explicite |
-| `MVUP` / `MVDOWN` / `MVxx` | Monter, baisser ou régler le volume |
-| `MUON` / `MUOFF` | Activer ou couper la sourdine |
-| `DAODR ALP` / `DAODR MLT` | Trier les stations par ordre alphabétique ou par multiplex |
+### Essais avec le tuner allumé (30/11/2026)
 
-La syntaxe ci-dessus vient du tableau des commandes du PDF. Les espaces de `DA ?`, `DAODR ?` et `DADRC ?` ont été confirmés sur l’ampli. [Spécification Denon, commandes du tuner](https://allonis.com/media/kunena/attachments/814/DenonFY23-CY2022_AVR_PROTOCOL_V0221.pdf#page=8)
+État de départ : ampli allumé, source `SITUNER`, bande `TMANDAB`, station NOSTALGIE (`9D:208.064MHz`, `DAINF STEREO`), aucune présélection active (`TPANOFF`), volume `MV00`. Le volume au minimum a rendu tous les essais silencieux. Le volume, les mémoires, la recherche automatique et les réglages n’ont pas été modifiés. À la fin, l’ampli a été remis sur NOSTALGIE par la présélection 01 (`TPAN01`).
+
+Aucun événement spontané n’est arrivé pendant 20 s d’écoute sans changement de station : pas de texte défilant (DLS), et la qualité ne se met pas à jour toute seule. L’interface doit relire `DA ?` régulièrement pour suivre `DAQUA`.
+
+#### Calage d’une station
+
+Après un changement de station, l’ampli envoie plusieurs blocs `DA…` successifs :
+
+1. Un bloc vide (`DASTN` vide, `DAQUA 100`) dès la commande.
+2. En moins d’une seconde, `DASTN` et `DAENL`, puis un `DAFRQ` **provisoire**, qui peut être faux. Par exemple, NOSTALGIE apparaît d’abord sur `5B:176.640MHz`, alors que la station est sur `9D:208.064MHz`. `DAQUA` est aussi provisoire.
+3. Entre 5 et 16 s plus tard selon la station, un bloc final avec `DAINF STEREO` et les vraies valeurs de `DAENL`, `DAFRQ` et `DAQUA`.
+
+Exemple pour `TPAN01` :
+
+```
++0,10 s  TPAN01 / DASTN (vide) / DAQUA 100
++0,25 s  DASTN NOSTALGIE / DAENL M tropolitain 1 / DAFRQ (vide) / DAQUA 87
++0,72 s  DAFRQ 5B:176.640MHz / DAQUA 87 / DAINF (vide)      ← provisoire
++11,5 s  DAFRQ 9D:208.064MHz / DAQUA 65 / DAINF STEREO      ← valeurs réelles
+```
+
+Règle pour l’interface : considérer la station comme calée seulement quand `DAINF` est non vide, et afficher « recherche en cours » tant qu’il est vide. Attendre trois lectures identiques de `DA ?` ne suffit pas, car les valeurs provisoires restent stables plusieurs secondes.
+
+#### Parcours des 34 présélections
+
+Chaque présélection a été rappelée avec `TPANnn`, puis `DA ?` relu chaque seconde jusqu’à `DAINF` non vide, avec 25 s au maximum.
+
+| N° | Nom `OPTPN` | Station réelle (`DASTN`) | Multiplex (`DAENL`) | `DAFRQ` | `DAQUA` | Calage |
+| --- | --- | --- | --- | --- | --- | --- |
+| 01 | NOSTALGI | NOSTALGIE | Métropolitain 1 | 9D:208.064MHz | 68 | 6,3 s |
+| 02 | NOST6070 | NOSTALGIE 60/70 | Métropolitain 1 | 9D:208.064MHz | 68 | 7,1 s |
+| 03 | VIRGIN | VIRGIN RADIO | REIMS 9B | 9B:204.640MHz | 71 | pas de son en 25 s |
+| 04 | RTL2 DAB | RTL2 DAB+ | Métropolitain 1 | 9D:208.064MHz | 71 | 16,1 s |
+| 05 | CHANTE F | CHANTE FRANCE | REIMS 9A | 9A:202.928MHz | 100 | 7,1 s |
+| 06 | RTL2 DAB | La Station B | CleroMux | instable (5A, 7B, 12D) | 100 | pas de son en 25 s |
+| 07 | RFM | RFM DAB+ | Métropolitain 2 | 8B:197.648MHz | 97 | 9,9 s |
+| 08 | NRJ+ | RFI PARIS | PARIS 6A | 6A:181.936MHz | 96 | pas de son en 25 s |
+| 09 | Nosta+ | ADO dab+ | PARIS 6A | 9A:202.928MHz | 100 | 10,7 s |
+| 10 | NOVA | NOVA | REIMS 9A | 9A:202.928MHz | 100 | 7,3 s |
+| 11 | Nosta | Sud Radio BE | NAM-LUX 1 | 5B:176.640MHz | 84 | 6,4 s |
+| 12 | MELODY | ICI CHAMPAGNE | REIMS 9A | 9A:202.928MHz | 100 | 7,3 s |
+| 13 | NRJ | NRJ | Métropolitain 1 | 9D:208.064MHz | 69 | 6,3 s |
+| 14 | RVM | RVM-REIMS | REIMS 9B | 9B:204.640MHz | 51 | 7,2 s |
+| 15 | INSIDE | MAXXIMUM | PARIS 6A | 6A:181.936MHz | 50 | pas de son en 25 s |
+| 16 | EUROPE 2 | EUROPE 2 DAB+ | Métropolitain 2 | 8B:197.648MHz | 84 | 10,6 s |
+| 17 | GENE | GENERATIONS | REIMS 9B | 9B:204.640MHz | 41 | 7,2 s |
+| 18 | FUN DAB | Radio Motown | CleroMux | 11C:220.352MHz | 41 | pas de son en 25 s |
+| 19 | bel RTL | bel RTL | HAINAUT 1 | 5B:176.640MHz | 91 | 5,3 s |
+| 20 | FIP | RTL2 DAB+ | Métropolitain 1 | 9D:208.064MHz | 74 | 6,3 s |
+| 21 | FG. | MELODY | REIMS 9A | 9A:202.928MHz | 100 | 6,4 s |
+| 22 | C MAX | CROONER RADIO | PARIS 6A | 7B:190.640MHz | 100 | 6,3 s |
+| 23 | CHERIEFM | CHERIE FM | Métropolitain 1 | 9D:208.064MHz | 76 | 6,3 s |
+| 24 | Contact | Radio Contact | HAINAUT 1 | 5B:176.640MHz | 91 | 6,3 s |
+| 25 | Metropol | MON PETIT INTER | Métropolitain 2 | 8B:197.648MHz | 32 | pas de son en 25 s |
+| 26 | RIRE | RIRE ET CHANSONS | Métropolitain 1 | 9D:208.064MHz | 81 | 11,7 s |
+| 27 | SKYROCK | SKYROCK | Métropolitain 1 | 9D:208.064MHz | 84 | 11,9 s |
+| 28 | Tipik | Tipik | HAINAUT 2 | 6C:185.360MHz | 46 | 9,0 s |
+| 29 | Contact | NRJ Belgique | NAM-LUX 1 | 5B:176.640MHz | 87 | 7,1 s |
+| 30 | OUI FM | OUI FM dab+ | REIMS 9A | 9A:202.928MHz | 100 | 7,3 s |
+| 31 | NRJ | NRJ Belgique | HAINAUT 1 | 5B:176.640MHz | 88 | 6,4 s |
+| 32 | EUROPE 1 | EUROPE 1 DAB+ | Métropolitain 2 | 8B:197.648MHz | 89 | 7,2 s |
+| 33 | CHAMPAGN | CHAMPAGNE FM | REIMS 9B | 9B:204.640MHz | 63 | 7,2 s |
+| 34 | Class 21 | Classic 21 | HAINAUT 1 | 5B:176.640MHz | 87 | 6,4 s |
+
+Remarques :
+
+- Pour les six présélections sans son (03, 06, 08, 15, 18, 25), `DAENL`, `DAFRQ` et `DAQUA` restent probablement des valeurs provisoires. La réception est sans doute trop faible.
+- Certains couples multiplex/fréquence restent incohérents même avec le son (09 et 22 affichent `PARIS 6A` sur `9A` et `7B`, alors que PARIS 6A est sur `6A:181.936MHz`). À comparer avec l’écran de l’ampli.
+- `DAQUA 100` apparaît aussi avec `DAINF STEREO` sur REIMS 9A : la valeur 100 peut donc être réelle sur un multiplex fort, mais elle n’a de sens qu’une fois `DAINF` non vide.
+- Le parcours a pris environ 7 minutes. Un catalogue complet de cette manière est faisable, mais lent, et change la station écoutée.
+
+### Commandes testées
+
+| Commande | Fonction | Résultat le 30/11/2026 |
+| --- | --- | --- |
+| `PWON` / `PWSTANDBY` | Allumer ou mettre l’ampli en veille | Non testé |
+| `SITUNER` | Sélectionner la source Tuner | Non testé, l’ampli était déjà sur Tuner |
+| `TMANDAB` | Sélectionner la bande DAB | Accepté, sans effet visible car déjà en DAB |
+| `TMANFM` | Sélectionner la bande FM | **Sans effet** : `TMAN?` reste `TMANDAB`. `TMFM`, `TMAN FM` et `TMANAM` n’ont pas eu d’effet non plus |
+| `TFANUP` / `TFANDOWN` | Station suivante ou précédente | **Fonctionne en DAB** : service suivant ou précédent dans l’ordre de `DAODR` (alphabétique : NOSTALGIE → NOSTALGIE 60/70 → Nostalgie+). Envoie `TPANOFF` si une présélection était active. Un premier `TFANUP` a mené à `DASTN No Service` (service listé mais non reçu), et `TFANDOWN` n’a rien fait depuis cet état |
+| `TPAN01` à `TPAN34` | Rappeler une présélection | **Fonctionne**. Envoie l’événement `TPANnn`, puis les blocs `DA…` décrits plus haut |
+| `TPANUP` / `TPANDOWN` | Présélection suivante ou précédente | **Fonctionne** (`TPAN10` → `TPAN11` → `TPAN10`) |
+| `TPANMEM` | Enregistrer la station courante dans une présélection | Non testé. Action d’écriture, à réserver à une demande explicite |
+| `MVUP` / `MVDOWN` / `MVxx` | Monter, baisser ou régler le volume | Non testé |
+| `MUON` / `MUOFF` | Activer ou couper la sourdine | Non testé |
+| `DAODR ALP` / `DAODR MLT` | Trier les stations par ordre alphabétique ou par multiplex | Non testé |
+
+La syntaxe de ce tableau vient du tableau des commandes du PDF, sauf `TPANUP`, `TPANDOWN`, `TPANMEM`, `MV…` et `MU…`, qui viennent de la connaissance générale du protocole Denon et restent à vérifier dans le PDF. Les espaces de `DA ?`, `DAODR ?` et `DADRC ?` ont été confirmés sur l’ampli. [Spécification Denon, commandes du tuner](https://allonis.com/media/kunena/attachments/814/DenonFY23-CY2022_AVR_PROTOCOL_V0221.pdf#page=8)
 
 ## Suite des essais et première version
 
-1. Allumer l’ampli sur **Tuner → DAB**, puis capturer la réponse de `DA ?` sur une station audible. Relever les formats réels de la fréquence, de la qualité et des informations audio. [Manuel Denon sur l’écoute DAB](https://manuals.denon.com/AVRX2800H/EU/fr/ZHOBSYafpgmimi.php) Faire de même en FM avec `TFAN?` et `TFANNAME?`.
-2. Vérifier les événements reçus lors d’un changement de station et l’effet d’un rappel de présélection connue. Vérifier en particulier si le rappel d’une présélection change automatiquement la bande (FM ou DAB) et comment identifier la bande d’une présélection, ce que `OPTPN ?` n’indique pas. Le manuel distingue la liste des services issue de la recherche DAB et les présélections FM/DAB. [Manuel Denon sur le tuner](https://manuals.denon.com/AVRX2800H/EU/fr/ZHOBSYtabkmgxx.php)
-3. Les présélections se lisent avec `OPTPN ?` (voir plus haut). Il reste à trouver la liste complète des services DAB. Ni le protocole AVR ni l’API HTTP du port `8080` n’exposent de commande pour la lire. Si cette piste reste fermée, vérifier la possibilité de constituer un catalogue en parcourant les services déjà reçus, ce qui change temporairement la station écoutée. Convenir de cet essai avant de le lancer. Garder la recherche automatique et l’écriture des présélections pour des actions explicites.
-4. Prévoir un petit serveur sur une machine du réseau local, qui dialogue avec le Denon en TCP et sert la page web à l’iPhone et à Windows. Commencer par l’état de l’ampli, la station courante, le multiplex, le volume, la sourdine et les boutons précédent et suivant. Afficher les présélections lues avec `OPTPN ?` comme raccourcis, et stocker les favoris de l’app localement. Le serveur doit garder une seule connexion au port `23` et se reconnecter en cas de perte. Afficher l’état de veille et les champs réellement disponibles.
+1. ~~Capturer `DA ?` sur une station DAB audible~~ : fait le 30/11/2026, voir plus haut. [Manuel Denon sur l’écoute DAB](https://manuals.denon.com/AVRX2800H/EU/fr/ZHOBSYafpgmimi.php)
+2. ~~Vérifier les événements lors d’un changement de station et d’un rappel de présélection~~ : fait. Les 34 présélections sont en DAB.
+3. Passer en FM depuis la télécommande ou la façade, puis tester `TFAN?`, `TFANNAME?` et `TMAN?`. Chercher la bonne commande de bande FM, puisque `TMANFM` est sans effet. Vérifier ensuite si rappeler une présélection DAB depuis la FM ramène bien en DAB. [Manuel Denon sur le tuner](https://manuals.denon.com/AVRX2800H/EU/fr/ZHOBSYtabkmgxx.php)
+4. Comparer avec l’écran de l’ampli les multiplex et fréquences incohérents (présélections 09 et 22) et les six présélections sans son.
+5. Tester `DAODR MLT` (puis revenir à `ALP`) pour voir l’effet sur l’ordre de `TFANUP`, et vérifier `OPTPSTUNER` (saut de présélection).
+6. Il n’existe toujours pas de commande pour lire la liste complète des services DAB, ni sur le port `23` ni sur le port `8080`. Le catalogue peut se constituer en parcourant les services avec `TFANUP` et en attendant `DAINF` à chaque fois, ce qui prend plusieurs minutes et change la station écoutée. Convenir de cet essai avant de le lancer. Garder la recherche automatique et l’écriture des présélections pour des actions explicites.
+7. Prévoir un petit serveur sur une machine du réseau local, qui dialogue avec le Denon en TCP et sert la page web à l’iPhone et à Windows. Points à respecter :
+   - garder une seule connexion au port `23` et se reconnecter en cas de perte ;
+   - commencer par l’état de l’ampli, la station courante, le multiplex, la qualité, le volume, la sourdine, les boutons précédent et suivant, et les présélections ;
+   - afficher « recherche en cours » tant que `DAINF` est vide après un changement de station, et ignorer `DAQUA` et `DAFRQ` pendant ce temps ;
+   - relire `DA ?` régulièrement, puisque l’ampli n’envoie rien sans changement de station ;
+   - ne pas se fier aux noms d’`OPTPN ?` : garder dans l’app le vrai nom (`DASTN`) relevé lors du dernier rappel de chaque présélection, en utilisant le tableau ci-dessus comme point de départ ;
+   - stocker les favoris de l’app localement, et afficher l’état de veille et les champs réellement disponibles.
 
 Le port `1255` correspond à une interface HEOS distincte dans la documentation Denon. Aucun essai HEOS n’a été réalisé et son intérêt pour le tuner intégré reste à établir. [Spécification HEOS de Denon](https://assets.denon.com/documentmaster/us/heos_cli_protocolspecification-version.pdf#page=5)
