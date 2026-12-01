@@ -301,12 +301,232 @@ Protocole texte : commandes `heos://…` terminées par `\r\n`, réponses en JSO
 
 HEOS n’apporte rien pour le tuner. Il ne servirait que pour les sources réseau. [Spécification HEOS de Denon](https://assets.denon.com/documentmaster/us/heos_cli_protocolspecification-version.pdf#page=5)
 
+### Essais du 01/12/2026 avec prise en main de l’ampli
+
+État de départ : source TV, volume `MV45`, sourdine désactivée, `DAODR ALP`. Le volume a d’abord été mis à `MV00`, puis la source a été passée sur le tuner. Les mémoires, la recherche automatique et les réglages audio n’ont pas été modifiés.
+
+#### Changement de source
+
+`SITUNER` envoie tout l’état de la source en une rafale d’environ 70 lignes, en 1 à 2 s : `SITUNER`, niveaux des enceintes (`CVFL`, `CVFR`, `CVEND`), réglages audio (`PSMULTEQ`, `PSDYNEQ`, `PSDYNVOL`, `PSREFLEV`, `PSDELAY`, `PSRSTR`, `PSGEQ`, `PSHEQ`), mode d’entrée (`SDANALOG`), premier bloc `DA…`, liste des modes d’écoute disponibles (`OPSMLALL MOV011Stereo` … `OPSMLALL PUR220Pure Direct`, puis `OPSMLALL END`) et informations sur le signal (`SYSMI`, `SSINFAISSIG`, `SYSDA`).
+
+- **Les réglages audio sont propres à chaque source** : Dynamic Volume vaut `PSDYNVOL MED` sur le tuner et `PSDYNVOL HEV` sur la TV.
+- Le tuner passe par l’entrée analogique : `SDANALOG`, `SYSDA Analog`, `SSINFAISFSV NON`, `SSINFAISSIG 01`. Le `SYSDA AAC` observé plus tôt sur le tuner n’est donc pas systématique : il ne faut pas s’en servir seul pour savoir si une station DAB joue.
+- En revenant sur le tuner, l’ampli reprend la dernière station DAB écoutée, ici RTL2 DAB+, qui est passée à `DASTN No Service` faute de réception au bout de 25 s.
+- `MVMAX` change pendant la bascule : `815` sur la TV au volume 0, `98` pendant la bascule, puis `785` sur le tuner. L’app doit toujours utiliser la dernière valeur reçue.
+
+#### Volume et sourdine
+
+Testés entre `MV00` et `MV01` uniquement.
+
+| Commande | Réponse |
+| --- | --- |
+| `MVUP` depuis `MV00` | `MV005`, puis `MVMAX 785` |
+| `MVUP` | `MV01` |
+| `MVDOWN`, `MVDOWN` | `MV005`, puis `MV00` |
+| `MV005` (réglage direct au demi-pas) | `MV005` |
+| `MV00` | `MV00` |
+| `MUON` / `MUOFF` | `MUON` / `MUOFF`, confirmés par `MU?` |
+
+Pas de 0,5 dB. Le volume affiché en dB vaut `valeur - 80` (`MV45` = -35 dB, `MV005` = -79,5 dB). Chaque changement de volume renvoie aussi `MVMAX`.
+
+#### Clics rapides
+
+| Essai | Résultat |
+| --- | --- |
+| 5 × `TPANUP` à 150 ms d’intervalle, depuis la 01 | Les 5 sont appliqués : arrivée sur la 06 |
+| 5 × `TPANUP` à 30 ms d’intervalle, depuis la 06 | Les 5 sont appliqués : arrivée sur la 11 |
+| `TPAN03`, `TPAN05`, `TPAN10` à 200 ms d’intervalle | Arrivée sur la 10 |
+| 4 × `TFANUP` lents (un par station calée), depuis NOVA | NRADIO, NRJ, NRJ Belgique, NRJ METZ : un service par commande |
+| 4 × `TFANUP` à 200 ms ou à 30 ms d’intervalle, depuis NOVA | **Un seul est appliqué** : arrivée sur NRADIO. Les autres sont ignorés pendant le changement de service |
+| `TPAN10`, puis `TFANUP` 0,5 s après | Appliqué : arrivée sur NRADIO |
+
+Règle pour l’app : les présélections peuvent être envoyées aussi vite que l’utilisateur clique. Pour « station suivante », l’app doit mettre les clics en file et n’envoyer le `TFANUP` suivant qu’après l’arrivée du nouveau `DASTN` non vide (environ 1 s), ou afficher le service visé et n’envoyer qu’une commande à la fois.
+
+#### Connexion inactive
+
+Une connexion ouverte sur le port `23` est restée active pendant 15 minutes sans envoyer de commande, dont près de 6 minutes sans aucun échange. Elle a reçu pendant ce temps les 2 667 lignes envoyées en réponse aux autres connexions. Un événement non documenté est apparu : `OPSTS 0000000000000202000002200020`.
+
+#### Actions faites avec la télécommande ou une autre app
+
+Pendant l’écoute passive, un changement de volume fait hors du script (`MV00` → `MV005`, à 18:55:52) est arrivé sur le port `23` sous forme d’événements : `MV005`, `MVMAX 785`, `OPSTS…`, `SYSDA Analog`, `SYSMI Stereo`, `SSINFAISFSV NON`, `SLPOFF`, `Z2SLPOFF`. Les actions faites ailleurs que dans l’app sont donc bien signalées, et l’app peut rester synchronisée en écoutant le port `23`. À confirmer pour un changement de station ou de source fait avec la télécommande.
+
+#### Mise en veille automatique
+
+Réglage relevé : `STBY15M`. Le tuner jouait NOSTALGIE, sans aucune commande envoyée, connexion ouverte en écoute seule. **L’ampli est passé en veille 897 s (environ 15 minutes) après la dernière action**, le changement de volume de 18:55:52. Il a envoyé :
+
+```
+ZMOFF
+PWSTANDBY
+MVMAX 665
+BTTX ON / BTTX SP / OPTXM ACT / OPTXM DIS / OPTXM END   (deux fois)
+```
+
+**La veille automatique coupe donc une écoute radio** au bout de 15 minutes sans action.
+
+Essai complémentaire : après `TPAN01` à 19:13:28, une requête `DA ?` toutes les 30 s, sans autre commande. L’ampli était toujours allumé à 19:30:30, soit 17 minutes plus tard. **Les requêtes de lecture repoussent donc la mise en veille.**
+
+Règles pour l’app : tant qu’elle interroge l’ampli, il ne se mettra pas en veille, ce qui convient à une écoute radio. Elle doit cesser d’interroger l’ampli quand personne ne s’en sert (page fermée, inactivité prolongée), sinon la veille automatique ne se déclenchera jamais. Ces deux comportements pourraient devenir une option de l’app.
+
+#### Allumage et extinction
+
+| Commande | Événements | Remarques |
+| --- | --- | --- |
+| `PWON` depuis la veille | `MV30`, `PWON`, `Z2ON`, `MVMAX 665`, `ZMON`, `Z2SLPOFF`, `SLPOFF` en 0,5 s, puis `MVMAX 98`, `SSINFAISFSV NON`, `MVMAX 785` vers 4,9 s, le bloc `DA…` de la dernière station vers 5 s, et à nouveau `PWON`, `Z2ON` vers 9,3 s | **Allume aussi la zone 2**, qui était éteinte. **Règle le volume sur `MV30`** (-50 dB) |
+| `ZMOFF` | `PWSTANDBY`, `ZMOFF`, `MUOFF`, `MVMAX 665`, puis les événements `BTTX` et `OPTXM` vers 2 s | Avec la zone 2 éteinte, l’ampli passe en veille. **Désactive la sourdine** |
+| `ZMON` | `PWON` en 0,03 s, puis `ZMON`, `MV30`, `MVMAX 665`, `SLPOFF`, `MVMAX 98`, `SSINFAISFSV NON`, `MVMAX 785` vers 4,5 s, le bloc `DA…` vers 5 s, `PWON` vers 9,3 s | N’allume que la zone principale. **Règle aussi le volume sur `MV30`** |
+| `Z2OFF` | `Z2OFF` | Éteint la zone 2 |
+
+Le volume d’allumage vient du réglage `SSVCTZMAPON 30`, lu avec `SSVCTZMA ?`, qui renvoie aussi `SSVCTZMADIS ABS` (affichage absolu), `SSVCTZMAMLV MUT` (la sourdine coupe complètement le son) et `SSVCTZMALIM OFF` (pas de volume maximal). Ces réglages n’ont pas été modifiés.
+
+Règles pour l’app :
+
+- utiliser `ZMON` / `ZMOFF` pour allumer et éteindre, et non `PWON` / `PWSTANDBY`, qui touchent aussi la zone 2 ;
+- prévoir que l’allumage met le volume à `MV30`, même si la sourdine était activée avant l’extinction. Pour allumer silencieusement, il faudrait baisser `SSVCTZMAPON` (réglage à changer avec l’accord de l’utilisateur) ou envoyer le volume voulu juste après `ZMON`, en acceptant moins d’une seconde à `MV30` ;
+- attendre la fin de la rafale (environ 5 s, jusqu’au bloc `DA…`) avant d’envoyer une commande tuner ;
+- après le rallumage, le tuner reprend la dernière station, qui peut être passée à « No Service ».
+
+#### Retour sur la TV
+
+`SITV` envoie, comme `SITUNER`, une rafale d’environ 66 lignes, dont 23 lignes `OPSMLALL`. Les réglages propres à la TV reviennent : `SDEARC`, `PSDYNVOL HEV` et **`PSDELAY 046`, un retard audio de 46 ms réglé pour la TV** (0 ms sur le tuner). Pendant la bascule, le signal passe par `SYSDA Unknown` et `SSINFAISSIG 12`, puis se stabilise sur `SYSDA PCM`, `SSINFAISFSV 48K` et `SSINFAISSIG 02`. Le volume ne change pas avec la source : il est resté à `MV00`, puis a été remis à `MV45`. `MVMAX` a pris les valeurs `98`, `695`, `815`, puis `845` : sa valeur dépend de la source et du volume, et sa signification exacte reste à établir.
+
+État remis à la fin des essais : source TV, `MV45`, sourdine désactivée, zone 2 éteinte, `DAODR ALP`.
+
+#### Catalogue DAB
+
+L’ampli n’a pas de commande pour lister les services, ni pour aller directement sur un service. Le catalogue a été construit en parcourant la liste avec `TFANUP` et `TFANDOWN`, dans l’ordre alphabétique et par multiplex, puis en repartant de chaque présélection. À chaque service, le script attendait `DAINF` non vide (13 s au maximum).
+
+**La liste contient de nombreux « No Service » intercalés**, probablement des services captés lors d’une ancienne recherche et qui ne sont plus reçus. `TFANUP` et `TFANDOWN` restent bloqués dessus. Chaque parcours s’arrêtait donc au bout de 1 à 22 services, d’où le départ depuis chaque présélection. Même ainsi, quelques services restent sans doute cachés entre deux « No Service ».
+
+Résultat : 105 services, dont 62 avec du son le 01/12/2026. La liste mêle des multiplex de Paris, Reims, Metz, du Hainaut, de Namur-Luxembourg, et d’autres (CleroMux, DBCST TEST, EXPE TDF TFL 5A). La réception change d’une heure à l’autre : la présélection 04 (RTL2 DAB+) jouait le 30/11 au soir et donnait « No Service » le 01/12.
+
+Pour les services sans son, `DAENL` et `DAFRQ` restent souvent des valeurs provisoires, voire celles de la station précédente. Exemples : MON PETIT INTER relevé sur `8B` puis `9C`, CROONER RADIO affiché « PARIS 6A » sur `7B`, qui est la fréquence de DBCST TEST. Les colonnes multiplex et fréquence ne sont fiables que pour les lignes « oui ».
+
+<details>
+<summary>Catalogue complet (105 services)</summary>
+
+| Service | Multiplex (`DAENL`) | `DAFRQ` | Son le 01/12 |
+| --- | --- | --- | --- |
+| ADO dab+ | PARIS 6A | 9A:202.928MHz | oui |
+| AIRZEN RADIO | Métropolitain 1 | 9D:208.064MHz | oui |
+| Antinea Radio | METZ 5A | 5A:174.928MHz | non |
+| bel RTL | HAINAUT 1 | 5B:176.640MHz | oui |
+| Beur FM | PARIS 6A | 6A:181.936MHz | non |
+| BFM BUSINESS | Métropolitain 2 | 9C:206.352MHz | oui |
+| BFM RADIO | Métropolitain 2 | 8B:197.648MHz | oui |
+| Blues Caf  Radio | CleroMux | 11C:220.352MHz | non |
+| BRF 1 | NAM-LUX 2 | 6C:185.360MHz | oui |
+| BRF 2 | NAM-LUX 2 | 6C:185.360MHz | oui |
+| BULLE FM | REIMS 9B | 9B:204.640MHz | oui |
+| CAMPUS LORRAINE | METZ 5A | 5A:174.928MHz | non |
+| Capital London | DBCST TEST | 7B:190.640MHz | oui |
+| CHAMPAGNE FM | REIMS 9B | 9B:204.640MHz | oui |
+| CHANTE FRANCE | REIMS 9A | 9A:202.928MHz | oui |
+| CHERIE FM | Métropolitain 1 | 9D:208.064MHz | oui |
+| CHERIE FM METZ | METZ 5A | 5A:174.928MHz | non |
+| Classic 21 | HAINAUT 1 | 5B:176.640MHz | oui |
+| Contact MAX | HAINAUT 2 | 6C:185.360MHz | oui |
+| CROONER RADIO | PARIS 6A | 7B:190.640MHz | oui |
+| DABotify | DBCST TEST | 7B:190.640MHz | non |
+| ELDORADIO | DBCST TEST | 5A:174.928MHz | non |
+| EUROPE 1 DAB+ | Métropolitain 2 | 9C:206.352MHz | oui |
+| EUROPE 2 DAB+ | Métropolitain 2 | 8B:197.648MHz | oui |
+| FG DANCE | DBCST TEST | 7B:190.640MHz | oui |
+| FG REMIX | DBCST TEST | 7B:190.640MHz | oui |
+| FG. DJ RADIO | REIMS 9A | 9A:202.928MHz | oui |
+| FG.CHIC | PARIS 6A | 6A:181.936MHz | non |
+| FG.DANCE | PARIS 6A | 7B:190.640MHz | oui |
+| FIP | Métropolitain 2 | 9C:206.352MHz | oui |
+| FRANCE CULTURE | Métropolitain 2 | 8B:197.648MHz | non |
+| FRANCE INFO | Métropolitain 2 | 9C:206.352MHz | oui |
+| FRANCE INTER | Métropolitain 2 | 9C:206.352MHz | oui |
+| FRANCE MUSIQUE | Métropolitain 2 | 9C:206.352MHz | non |
+| FUN RADIO DAB+ | Métropolitain 1 | 9D:208.064MHz | oui |
+| GENERATIONS | METZ 5A | 9B:204.640MHz | non |
+| ICI CHAMPAGNE | REIMS 9A | 9A:202.928MHz | oui |
+| INSIDE RADIO | NAM-LUX 2 | 6C:185.360MHz | oui |
+| IP Music | CleroMux | 12D:229.072MHz | non |
+| KTO Radio | Métropolitain 2 | 9C:206.352MHz | non |
+| LATINA dab+ | Métropolitain 1 | 9D:208.064MHz | oui |
+| LIVENATION RADIO | PARIS 6A | 6A:181.936MHz | non |
+| M RADIO | Métropolitain 1 | 9D:208.064MHz | oui |
+| MAXXIMUM | PARIS 6A | 6A:181.936MHz | non |
+| MELODY | METZ 5A | 9A:202.928MHz | oui |
+| MON PETIT INTER | Métropolitain 2 | 9C:206.352MHz | oui |
+| MOUV' | Métropolitain 2 | 8B:197.648MHz | non |
+| Musiq3 | HAINAUT 2 | 6C:185.360MHz | non |
+| Musiq3 Jazz | CleroMux | 11C:220.352MHz | non |
+| Nostalgie | HAINAUT 1 | 5B:176.640MHz | oui |
+| NOSTALGIE | Métropolitain 1 | 9D:208.064MHz | oui |
+| NOSTALGIE 60/70 | Métropolitain 1 | 9D:208.064MHz | oui |
+| NOSTALGIE METZ | METZ 5A | 5A:174.928MHz | non |
+| Nostalgie+ | HAINAUT 2 | 6C:185.360MHz | non |
+| NOVA | REIMS 9A | 9A:202.928MHz | oui |
+| NRADIO | REIMS 9A | 9A:202.928MHz | oui |
+| NRJ | Métropolitain 1 | 9D:208.064MHz | oui |
+| NRJ Belgique | HAINAUT 1 | 5B:176.640MHz | oui |
+| NRJ METZ | METZ 5A | 9B:204.640MHz | oui |
+| NRJ PARIS | PARIS 6A | 6A:181.936MHz | non |
+| NRJ REIMS | REIMS 9B | 9B:204.640MHz | oui |
+| NRJ+ | HAINAUT 2 | 6C:185.360MHz | non |
+| ODR Media Player | CleroMux | 11C:220.352MHz | non |
+| OUI FM dab+ | REIMS 9A | 9A:202.928MHz | oui |
+| Phare FM | METZ 5A | 5A:174.928MHz | non |
+| R J R | REIMS 9B | 9B:204.640MHz | non |
+| RADIO CLASSIQUE | Métropolitain 1 | 9D:208.064MHz | oui |
+| Radio Contact | HAINAUT 1 | 5B:176.640MHz | non |
+| RADIO GRAFFITI'S | REIMS 9B | 9B:204.640MHz | non |
+| RADIO MARIAFR | REIMS 9B | 9B:204.640MHz | oui |
+| RADIO MAU-NAU | REIMS 9B | 9B:204.640MHz | oui |
+| RADIO MELODIE | METZ 5A | 5A:174.928MHz | non |
+| Radio Motown | CleroMux | 11C:220.352MHz | non |
+| Radio Orient | PARIS 6A | 9A:202.928MHz | oui |
+| RADIO PITCHOUN | REIMS 9B | 9B:204.640MHz | non |
+| RFI PARIS | PARIS 6A | 6A:181.936MHz | non |
+| RFM DAB+ | Métropolitain 2 | 8B:197.648MHz | non |
+| RIRE ET CHANSONS | Métropolitain 1 | 9D:208.064MHz | oui |
+| RMC | Métropolitain 2 | 9C:206.352MHz | oui |
+| RTL | Métropolitain 1 | 9D:208.064MHz | oui |
+| RTL RADIO | DBCST TEST | 7B:190.640MHz | oui |
+| RTL2 DAB+ | Métropolitain 1 | 9D:208.064MHz | oui |
+| RVM-REIMS | REIMS 9B | 9B:204.640MHz | non |
+| SKYROCK | Métropolitain 1 | 9D:208.064MHz | oui |
+| Skyrock Klassiks | DBCST TEST | 7B:190.640MHz | oui |
+| Sud Radio | HAINAUT 2 | 6A:181.936MHz | non |
+| SUD RADIO | REIMS 9A | 9A:202.928MHz | oui |
+| Sud Radio BE | NAM-LUX 1 | 5B:176.640MHz | oui |
+| Swiss Pop | DBCST TEST | 7B:190.640MHz | oui |
+| TARMAC | HAINAUT 2 | 6C:185.360MHz | oui |
+| Test | CleroMux | 11C:220.352MHz | non |
+| TEST DAB+ TFL | EXPE TDF TFL 5A | 5A:174.928MHz | non |
+| Tipik | HAINAUT 2 | 6C:185.360MHz | oui |
+| TSF Jazz | REIMS 9A | 9A:202.928MHz | non |
+| VIRGIN RADIO | REIMS 9B | 9B:204.640MHz | oui |
+| Viva + | HAINAUT 1 | 5B:176.640MHz | oui |
+| Viva Charleroi | HAINAUT 1 | 5C:178.352MHz | non |
+| Viva Luxembourg | NAM-LUX 1 | 5B:176.640MHz | oui |
+| Viva Mons | HAINAUT 1 | 5C:178.352MHz | non |
+| Viva Namur | NAM-LUX 1 | 5B:176.640MHz | oui |
+| Viva Sport Cha | HAINAUT 1 | 5C:178.352MHz | non |
+| Viva Sport Lux | NAM-LUX 1 | 5B:176.640MHz | oui |
+| Viva Sport Mons | HAINAUT 1 | 5C:178.352MHz | non |
+| Viva Sport Nam | NAM-LUX 1 | 5B:176.640MHz | oui |
+| zz | METZ 5A | 9B:204.640MHz | non |
+
+</details>
+
+#### Conséquences pour l’app : services actifs et présélections
+
+- **Services actifs** : l’app construit et garde son propre catalogue. Pour chaque service, elle enregistre l’état (actif, sans son, « No Service »), la date de la vérification et la qualité. Une option « services actifs seulement » masque les autres. L’utilisateur peut trier et ranger ses stations, et ce tri prime sur l’ordre de l’ampli.
+- **Revérification** : la réception varie. L’app propose un bouton « revérifier », ou une vérification quand l’ampli n’est pas utilisé, puisque chaque vérification change la station écoutée.
+- **Lecture en un clic** : le seul accès direct à un service est une présélection (`TPANnn`). Jouer un service du catalogue qui n’est pas en présélection oblige à partir de la présélection la plus proche dans la liste, puis à envoyer des `TFANUP` un par un. C’est lent (environ 1 s par pas, plus le calage) et un « No Service » sur le chemin bloque tout. **Les stations à jouer en un clic doivent donc être en présélection.** 22 emplacements sont libres (35 à 56). L’app pourra proposer « enregistrer ce service dans la présélection n° X » (`TPANMEM`), toujours avec confirmation de l’utilisateur. Elle connaîtra alors le vrai nom de chaque présélection, ce qui règle le problème des noms d’`OPTPN ?`.
+
 ### Commandes testées
 
 | Commande | Fonction | Résultat |
 | --- | --- | --- |
-| `PWON` / `PWSTANDBY` | Allumer ou mettre l’ampli en veille | Non testé |
-| `SITUNER` / `SITV` | Sélectionner la source Tuner ou TV | Non testé dans ces essais. Une version précédente de l’app permettait déjà de choisir TV et FM |
+| `PWON` / `PWSTANDBY` | Allumer ou mettre l’ampli en veille | **`PWON` fonctionne**, mais allume aussi la zone 2 et règle le volume sur `MV30`. `PWSTANDBY` non testé |
+| `ZMON` / `ZMOFF` | Allumer ou éteindre la zone principale | **Fonctionne**. `ZMON` règle le volume sur `MV30`, `ZMOFF` désactive la sourdine. À préférer à `PWON` |
+| `SITUNER` / `SITV` | Sélectionner la source Tuner ou TV | **Fonctionnent** : rafale d’environ 70 lignes d’état et réglages audio propres à chaque source. `SITUNER` reprend la dernière station |
 | `TMANDAB` | Sélectionner la bande DAB | **Fonctionne** depuis la FM : revient sur la dernière station DAB écoutée et envoie `TPANnn` si c’était une présélection, puis les blocs `DA…` du calage (jusqu’à 20 s avant le son) |
 | `TMANFM` | Sélectionner la bande FM | **Fonctionne depuis une station DAB stable** : renvoie `TPANOFF`, `TMANFM`, `TMANAUTO`, `TFANNAME` vide, `TFAN000000`, puis la fréquence environ 0,7 s plus tard. **Ignoré pendant un calage DAB.** Les syntaxes `TMFM`, `TMAN FM` et `TMANAM` sont sans effet |
 | `TMANAUTO` / `TMANMANUAL` | Mode recherche ou pas à pas en FM | **Fonctionne**, voir la section FM |
@@ -316,23 +536,26 @@ HEOS n’apporte rien pour le tuner. Il ne servirait que pour les sources résea
 | `TPANUP` / `TPANDOWN` | Présélection suivante ou précédente | **Fonctionne**, en sautant les présélections marquées `OPTPSTUNER ON` |
 | `TPANMEM` | Enregistrer la station courante dans une présélection | Non testé. Action d’écriture, à réserver à une demande explicite |
 | `DAODR ALP` / `DAODR MLT` | Ordre alphabétique ou par multiplex | **Fonctionne**. Remis sur `ALP` après les essais |
-| `MVUP` / `MVDOWN` / `MVxx` | Monter, baisser ou régler le volume | Non testé |
-| `MUON` / `MUOFF` | Activer ou couper la sourdine | Non testé |
+| `MVUP` / `MVDOWN` / `MVxx` / `MVxx5` | Monter, baisser ou régler le volume | **Fonctionne**, par pas de 0,5 dB (testé entre `MV00` et `MV01`) |
+| `MUON` / `MUOFF` | Activer ou couper la sourdine | **Fonctionne** |
 
 ## Suite des essais et première version
 
-Fait : capture de `DA ?` sur des stations audibles, événements lors d’un changement de station, parcours des présélections, FM (recherche, pas à pas, fréquence directe, RDS), ordre par multiplex, saut des présélections, plusieurs clients, temps de réponse. [Manuel Denon sur l’écoute DAB](https://manuals.denon.com/AVRX2800H/EU/fr/ZHOBSYafpgmimi.php)
+Fait : capture de `DA ?` sur des stations audibles, événements lors d’un changement de station, parcours des présélections, FM (recherche, pas à pas, fréquence directe, RDS), ordre par multiplex, saut des présélections, plusieurs clients, temps de réponse, volume et sourdine, changement de source, clics rapides, catalogue DAB (105 services), connexion inactive, mise en veille automatique et maintien en éveil, allumage et extinction. [Manuel Denon sur l’écoute DAB](https://manuals.denon.com/AVRX2800H/EU/fr/ZHOBSYafpgmimi.php)
 
 Reste à faire :
 
-1. Terminer le catalogue DAB en gérant l’état `No Service`, si possible à plusieurs moments de la journée pour comparer la réception.
-2. Tester les commandes actives qu’un utilisateur enchaîne vite (clics répétés sur « suivant » ou sur les présélections), pour savoir si l’ampli les met en file, en ignore ou n’applique que la dernière.
-3. Tester le volume et la sourdine à très bas niveau (`MV00` à quelques crans au plus), et le format des réponses à `MVUP` et `MVDOWN` (pas de 0,5 dB).
-4. Tester la sélection des sources (`SITUNER`, `SITV`) et l’alimentation (`PWON`, `PWSTANDBY`, `ZMON`, `ZMOFF`), avec le délai d’au moins 1 s après `PWON`, et les événements envoyés.
-5. Vérifier que l’ampli envoie bien les événements quand on change de station, de volume ou de source avec la télécommande, et que la mise en veille automatique ne coupe pas le tuner.
-6. Avec l’utilisateur devant l’ampli : lancer une recherche DAB complète depuis la télécommande en enregistrant les événements, et comparer à l’écran les multiplex et fréquences incohérents (présélections 09 et 22). [Manuel Denon sur le tuner](https://manuals.denon.com/AVRX2800H/EU/fr/ZHOBSYtabkmgxx.php)
+1. Avec l’utilisateur devant l’ampli : vérifier que les changements de station et de source faits avec la télécommande arrivent aussi sur le port `23` (c’est confirmé pour le volume), lancer une recherche DAB complète depuis la télécommande en enregistrant les événements, et comparer à l’écran les multiplex et fréquences douteux.
+2. Décider avec l’utilisateur s’il faut baisser le volume d’allumage (`SSVCTZMAPON 30`), pour que l’app puisse allumer l’ampli sans son.
+3. Écouter sur le tuner l’effet de Dynamic Volume (`PSDYNVOL`), Dynamic EQ et Restorer (`PSRSTR`), avec l’utilisateur, pour choisir les réglages à proposer dans l’app.
+4. Revérifier le catalogue DAB à un autre moment de la journée, et chercher les services cachés entre deux « No Service ».
+5. Établir la signification de `MVMAX`, `OPSTS` et `TFANCMP`.
+6. Tester `PWSTANDBY`, et une écoute FM de plus de 15 minutes sans requête.
 7. Prévoir un petit serveur sur une machine du réseau local, qui dialogue avec le Denon en TCP et sert la page web à l’iPhone et à Windows. Points à respecter :
    - une connexion au port `23`, reconnexion automatique en cas de perte, et traitement de chaque ligne reçue comme une mise à jour d’état (les réponses aux autres clients arrivent aussi) ;
+   - allumer et éteindre avec `ZMON` / `ZMOFF`, et prévoir le volume d’allumage `MV30` ;
+   - interroger l’ampli régulièrement pendant l’utilisation (cela empêche la mise en veille), et cesser quand personne ne s’en sert ;
+   - mettre en file les clics sur « station suivante » (un `TFANUP` à la fois), et proposer l’enregistrement en présélection pour les stations à jouer en un clic ;
    - commencer par l’état de l’ampli, la source, la bande, la station courante, le multiplex, la qualité, le volume, la sourdine, les boutons précédent et suivant, et les présélections ;
    - afficher « recherche en cours » après un changement de station, jusqu’à `DAINF` non vide ou `SYSDA AAC`, et ignorer `DAQUA` et `DAFRQ` pendant ce temps ;
    - vérifier chaque commande par l’événement attendu, car l’ampli ignore certaines commandes pendant un calage ou depuis `No Service`, sans renvoyer d’erreur ;
