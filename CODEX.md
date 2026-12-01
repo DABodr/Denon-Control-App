@@ -13,7 +13,7 @@ Créer une interface web locale pour le tuner FM/DAB+ du Denon AVR‑X2800H DAB,
 - Sur cet appareil, `GET /` sur le port HTTP `80` a renvoyé une redirection vers le port `11080`, où l’interface intégrée répondait. Une recherche de commandes tuner et de noms d’API dans son script principal n’a révélé aucun accès à la liste DAB. Le manuel décrit aussi l’accès Web via HTTPS `10443`. [Manuel Denon sur le contrôle Web](https://manuals.denon.com/AVRX2800H/EU/FR/pdf/AVRX2800H_EU_FR.pdf#page=159) Le 30/11/2026, ce port `10443` était fermé sur l’appareil. L’interface Web répond sur `11080`.
 - Ports ouverts relevés le 30/11/2026 : `23`, `80`, `8080`, `11080`, `60006`, `1255`.
 - Firmware relevé avec `SSINFFRM ?` : `AVR 3400-1000-9071-9731`, `DTS 3.90.50.82`. Le noter à chaque série d’essais, car le comportement du protocole peut changer d’une version à l’autre.
-- Les Denon n’acceptent en général qu’un seul client à la fois sur le port `23`. À vérifier sur cet appareil. Si une autre application (Home Assistant, domotique) y est déjà connectée, il y aura conflit. Le serveur doit donc gérer la perte de connexion et se reconnecter.
+- **Le port `23` accepte plusieurs clients en même temps** (vérifié le 30/11/2026 avec deux connexions). **Chaque client reçoit les réponses et les événements de tous les autres** : la réponse `ZMON` à un `ZM?` envoyé par le client 1 est aussi arrivée au client 2. L’app peut donc cohabiter avec une autre application, mais elle doit traiter chaque ligne reçue comme une mise à jour d’état, sans supposer qu’elle répond à sa propre requête. Le serveur doit quand même gérer la perte de connexion et se reconnecter.
 
 ### API HTTP sur le port `8080`
 
@@ -26,7 +26,16 @@ Ce port n’est pas décrit dans les documents consultés. C’est l’API utili
 | `GET /goform/formTuner_TunerXml.xml`, `formTuner_PresetXml.xml`, `formTuner_HdXml.xml` | `403 Forbidden` |
 | `POST /goform/AppCommand.xml` et `AppCommand0300.xml` (`GetAllZonePowerStatus`, `GetTunerStatus`, `GetPresetList`, `GetTunerInfo`) | `<rx></rx>` vide avec la syntaxe essayée |
 
-Aucune commande exposant la liste des services DAB n’apparaît dans `Deviceinfo.xml`. Le port `23` reste la voie principale pour le tuner. Le port `8080` peut servir de complément pour lire l’état sans occuper la connexion TCP.
+Aucune commande exposant la liste des services DAB n’apparaît dans `Deviceinfo.xml`. Le port `23` reste la voie principale pour le tuner.
+
+Essais complémentaires du 30/11/2026 et du 01/12/2026 :
+
+- `AppCommand0300.xml` fonctionne avec la syntaxe `<tx><cmd id="3"><name>GetSoundMode</name><list><param name="movie"/><param name="music"/></list></cmd></tx>`, qui renvoie `<param name="movie" control="2">0</param>`… `GetTunerStatus` renvoie `<CMD ERR>` avec les paramètres essayés (`band`, `frequency`, `preset`).
+- `AppCommand.xml` avec plusieurs `<cmd id="1">` sur des lignes séparées renvoie `<error>1</error>`.
+- **Le service HTTP du port `8080` s’est arrêté** juste après une série de requêtes (`GetTunerStatus` en erreur, `formiPhoneAppDirect.xml?TPAN?`, puis des pages `formTuner_*`). Le port est resté fermé quelques minutes, puis il est revenu tout seul. Les autres ports répondaient normalement.
+- Interroger `formMainZone_MainZoneXmlStatusLite.xml` toutes les 2 s pendant 1 minute : 29 réponses sur 30, un échec.
+
+Conclusion : ne pas faire dépendre l’app du port `8080`. Le port `23` est plus rapide, plus fiable et suffit pour tout ce qui concerne le tuner.
 
 ## Protocole AVR
 
@@ -173,40 +182,163 @@ Remarques :
 - `DAQUA 100` apparaît aussi avec `DAINF STEREO` sur REIMS 9A : la valeur 100 peut donc être réelle sur un multiplex fort, mais elle n’a de sens qu’une fois `DAINF` non vide.
 - Le parcours a pris environ 7 minutes. Un catalogue complet de cette manière est faisable, mais lent, et change la station écoutée.
 
+#### Parcours de la liste DAB (catalogue partiel)
+
+Parcours lancé le 30/11/2026 avec `DAODR MLT` (ordre par multiplex), en partant de NOSTALGIE et en envoyant `TFANUP`, puis en attendant `DAINF` ou `SYSDA AAC` (14 s au maximum). Environ 9 s par service. 32 services relevés avant un blocage. Les services marqués « sans son » n’ont pas donné `DAINF` en 14 s.
+
+| Multiplex (`DAENL`) | `DAFRQ` | Services, dans l’ordre de `TFANUP` |
+| --- | --- | --- |
+| Métropolitain 1 | 9D:208.064MHz | NOSTALGIE (départ), AIRZEN RADIO |
+| Métropolitain 2 | 8B:197.648MHz | FRANCE INTER, FRANCE CULTURE (sans son), FRANCE MUSIQUE (sans son), FIP, FRANCE INFO, MOUV' (sans son, `DAFRQ 8C:199.360MHz` relevé), RFM DAB+, EUROPE 2 DAB+, KTO Radio, EUROPE 1 DAB+, RMC, BFM BUSINESS, MON PETIT INTER, BFM RADIO |
+| REIMS 9A | 9A:202.928MHz | ICI CHAMPAGNE, RCF51-08 (sans son), ADO dab+, OUI FM dab+, TSF Jazz (sans son), NOVA, Radio Orient, FG. DJ RADIO, JAZZ RADIO, SUD RADIO, MELODY, NRADIO, CHANTE FRANCE |
+| REIMS 9B | 9B:204.640MHz | NRJ REIMS, FRANCE MAGHREB 2 (`DAFRQ 6A:181.936MHz` relevé, sans doute provisoire), RADIO GRAFFITI'S, RADIO MAU-NAU, tous sans son au moment du parcours (`DAQUA 29`) |
+
+**Blocage sur « No Service ».** Après RADIO MAU-NAU, `TFANUP` a mené à `DASTN No Service`, et les `TFANUP` suivants ont tous été ignorés : le tuner est resté sur « No Service ». Il en est sorti avec `TPAN01`. Le parcours dans l’autre sens (`TFANDOWN` depuis NOSTALGIE), lancé ensuite pour relever la fin de la liste, a été interrompu et ses résultats sont perdus. Le catalogue reste donc partiel : il manque au moins la fin de REIMS 9B et les multiplex PARIS 6A, CleroMux, HAINAUT 1 et 2, NAM-LUX 1, vus dans les présélections.
+
+Règles pour l’app :
+
+- un bouton « station suivante » doit détecter `DASTN No Service` et en sortir, par exemple en rappelant la dernière station valide ou une présélection ;
+- un catalogue complet construit par l’app doit gérer ce cas, et la qualité de réception varie d’un moment à l’autre (les services de REIMS 9B étaient sans son pendant ce parcours, alors que trois présélections de ce multiplex jouaient plus tôt dans la soirée).
+
+`DAODR MLT` regroupe bien les services par multiplex. Le réglage a été remis sur `DAODR ALP` après les essais.
+
+### FM (essais du 30/11/2026)
+
+La FM s’obtient avec `TMANFM` depuis une station DAB stable. Mode de recherche par défaut : `TMANAUTO`.
+
+| Action | Commande | Résultat |
+| --- | --- | --- |
+| Recherche de la station suivante | `TMANAUTO`, puis `TFANUP` (ou `TFANDOWN`) | L’ampli parcourt la bande et s’arrête sur la prochaine station reçue, en 7 à 9 s. Il envoie une série d’événements `TFAN…` pendant la recherche, puis la fréquence finale. Arrivé en haut de la bande, il repart du bas |
+| Pas à pas | `TMANMANUAL`, puis `TFANUP` / `TFANDOWN` | Pas de 50 kHz : `TFAN009010` → `009015` → `009020` |
+| Retour au mode recherche | `TMANAUTO` | Renvoie `TFANCMP`, `TMANAUTO`, `TPANOFF` et le nom RDS courant (`TFANNAME CULTURE`). La signification de `TFANCMP` n’est pas documentée |
+| Fréquence directe | `TFAN009350` (93,50 MHz) | Fonctionne, avec la réponse `TFAN009350` puis le nom RDS. Six chiffres en centièmes de MHz |
+| Fréquence hors bande | `TFAN108100` | Ignorée, sans réponse ni erreur |
+| Nom RDS | `TFANNAME?` et événements spontanés | 8 caractères, avec parfois des espaces au début (`TFANNAME  INFO  `). L’ampli envoie d’abord un `TFANNAME` vide à chaque changement de fréquence, puis le nom quand il est reçu, sans requête. Noms stables sur 40 s pour les stations observées (pas de texte défilant) |
+
+Stations trouvées par la recherche automatique, de bas en haut :
+
+| Fréquence | RDS | Fréquence | RDS |
+| --- | --- | --- | --- |
+| 90,10 | CULTURE | 99,40 | SKYROCK |
+| 90,60 | BOUTON | 99,90 | EUROPE 2 |
+| 91,80 | RIRE & | 100,90 | ICICHAMP |
+| 93,50 | MUSIQUE | 102,20 | CHAMP FM |
+| 94,60 | RCF51-08 | 102,90 | EUROPE 1 |
+| 95,30 | RMC | 103,40 | RTL |
+| 95,80 | INTER | 105,90 | INFO |
+| 96,60 | CONTACT | | |
+| 97,70 | RTL2 | | |
+
+La station de départ, 88,60 MHz, sans nom RDS, n’a pas été trouvée par la recherche : son signal est sans doute trop faible pour arrêter la recherche, mais elle reste accessible par fréquence directe. Aucune commande ne donne le niveau du signal FM ni l’indication stéréo ou mono. La présélection automatique FM n’a pas été testée, car elle écraserait les présélections.
+
+### Recherche DAB complète et présélection automatique
+
+La spécification Denon ne prévoit aucune commande pour lancer une recherche DAB complète, ni pour régler le DAB sur un canal donné (5A à 13F). Elle précise que le DAB ne prend en charge ni la fréquence directe ni le mode manuel. La recherche DAB ne se lance que depuis le menu de l’ampli. Elle reconstruit la liste des services, et les services mal reçus ce jour-là pourraient disparaître. À lancer par l’utilisateur depuis la télécommande, pendant qu’un script enregistre les événements du port `23`, pour savoir ce que l’ampli envoie pendant la recherche. `Deviceinfo.xml` annonce une fonction `SetAutoPreset` (présélection automatique FM), qui écraserait les présélections DAB : à ne pas utiliser.
+
+La spécification documente `TPANUP`, `TPANDOWN`, `TPANMEM` et `TPANMEM01` à `TPANMEM56`. `OPTPN ?` n’y figure pas : l’ampli connaît donc des commandes non documentées.
+
+### Saut des présélections vides
+
+Confirmé le 30/11/2026 : depuis la présélection 34, `TPANUP` revient à la 01, et `TPANDOWN` depuis la 01 va à la 34. Les présélections 35 à 56, marquées `OPTPSTUNER ON`, sont sautées. `OPTPSTUNERnn ON` signifie donc « sauter cette présélection ».
+
+### Temps de réponse et rafales (01/12/2026)
+
+Mesures en lecture seule, 30 requêtes par commande :
+
+| Requête | Médiane | Minimum | Maximum |
+| --- | --- | --- | --- |
+| `PW?` | 41 ms | 28 ms | 307 ms |
+| `MV?` | 49 ms | 30 ms | 80 ms |
+| `TMAN?` | 42 ms | 26 ms | 291 ms |
+| `DA ?` | 50 ms | 15 ms | 112 ms |
+
+20 requêtes `PW?` envoyées d’un coup, sans pause, ont toutes reçu leur réponse. Une rafale mixte (`PW?`, `MV?`, `MU?`, `SI?`, `TMAN?`, `ZM?`) a reçu ses réponses dans l’ordre. Pour les lectures, la règle des 50 ms entre commandes n’est donc pas critique. Elle reste à respecter pour les commandes qui changent l’état.
+
+### Réglages audio et signal (lecture, 01/12/2026)
+
+Relevé pendant l’écoute de la TV, source `SITV` en eARC (`SDEARC`).
+
+| Requête | Réponse | Sens |
+| --- | --- | --- |
+| `SSSPC ?` | `SSSPCFRO YES`, `CEN NO`, `SUA NO`, `SBK NO`, `SWF NO` | Installation en 2.0 : enceintes avant seules, sans centrale, surround ni caisson |
+| `MS?` | `MSSTEREO`, `PSDRC OFF`, `PSLFE 00`, `PSBAS 50`, `PSTRE 50`, `PSTONE CTRL OFF` | Mode stéréo, réglage des graves et aigus désactivé (50 = 0 dB) |
+| `PSMULTEQ: ?` | `PSMULTEQ:AUDYSSEY` | Correction de pièce Audyssey active |
+| `PSDYNEQ ?` | `PSDYNEQ ON` | Dynamic EQ actif (correction physiologique selon le volume) |
+| `PSDYNVOL ?` | `PSDYNVOL HEV` | **Dynamic Volume au niveau fort** : compresse fortement la dynamique |
+| `PSREFLEV ?` | `PSREFLEV 0` | Décalage de référence du Dynamic EQ |
+| `PSRSTR ?` | `PSRSTR OFF` | Restorer désactivé (il améliore les sources compressées comme le DAB) |
+| `PSLOM ?` | `PSLOM ON` | Loudness Management actif |
+| `PSDEL ?` | `PSDEL 000` | Pas de retard audio |
+| `PSSWR ?` | `PSSWR ON` | Sortie caisson activée, sans caisson déclaré |
+| `CV?` | `CVFL 50`, `CVFR 50` | Niveaux des enceintes avant à 0 dB |
+| `SSLEV ?` | `SSLEVFL 465`, `SSLEVFR 475`… | Niveaux d’étalonnage par enceinte |
+| `SSINFAISFSV ?` | `SSINFAISFSV 48K` | Fréquence d’échantillonnage du signal reçu |
+| `SSINFAISFOR ?` | `SSINFAISFOR 2/0/.0` | Format du signal : 2 canaux avant |
+| `SSINFAISSIG ?` | `SSINFAISSIG 02` | Type de signal (02 avec la TV en PCM, 01 avec le tuner DAB) |
+| `SD?` | `SDEARC`, `SYSMI Stereo`, `SYSDA PCM`… | Mode d’entrée et signal décodé |
+| `ECO?` | `ECOAUTO` | Mode ECO automatique |
+| `STBY?` | `STBY15M` | **Mise en veille automatique après 15 minutes** sans signal ni action |
+| `DIM ?` | `DIM BRI` | Afficheur en pleine luminosité |
+| `Z2?` | `Z2OFF`, `Z2NET`, `Z240` | Zone 2 éteinte |
+| `PSLFC ?`, `PSCNTAMT ?`, `PSDIL ?`, `PSBSC ?`, `DC?` | Pas de réponse | Non disponibles dans cette configuration |
+
+Points à retenir pour une écoute radio de qualité :
+
+- **Dynamic Volume `HEV`** écrase la dynamique de la radio. L’app devrait l’afficher et proposer `PSDYNVOL OFF`, `LIT` ou `MED`, en restaurant le réglage d’origine pour la TV si besoin.
+- **Restorer** (`PSRSTR`) mérite un essai d’écoute sur le DAB, dont le son est compressé en AAC.
+- **Dynamic EQ** dépend du volume : à bas volume, il renforce les graves et les aigus.
+- **La mise en veille automatique après 15 minutes** pourrait couper une écoute radio prolongée sans action. À vérifier avec le tuner, car le tuner produit un signal en permanence.
+- Ces réglages s’appliquent à la source courante. Aucun n’a été modifié pendant les essais.
+
+### HEOS sur le port `1255` (01/12/2026)
+
+Protocole texte : commandes `heos://…` terminées par `\r\n`, réponses en JSON. Certaines réponses arrivent en deux temps (`command under process`, puis le résultat).
+
+- `player/get_players` : un seul lecteur, le Denon AVR-X2800H, avec son `pid`.
+- La source « AUX Input » liste les entrées de l’ampli, dont `inputs/tuner` (« Tuner »), `inputs/tvaudio`, `inputs/bluray`, `inputs/game`, `inputs/mediaplayer` et `inputs/phono`.
+- `player/get_now_playing_media` ne donne aucune information sur la station du tuner.
+- Le volume et la sourdine HEOS (`level=0`, sourdine active) sont distincts de ceux de l’ampli (`MV45`).
+
+HEOS n’apporte rien pour le tuner. Il ne servirait que pour les sources réseau. [Spécification HEOS de Denon](https://assets.denon.com/documentmaster/us/heos_cli_protocolspecification-version.pdf#page=5)
+
 ### Commandes testées
 
-| Commande | Fonction | Résultat le 30/11/2026 |
+| Commande | Fonction | Résultat |
 | --- | --- | --- |
 | `PWON` / `PWSTANDBY` | Allumer ou mettre l’ampli en veille | Non testé |
-| `SITUNER` / `SITV` | Sélectionner la source Tuner ou TV | Non testé dans ces essais, l’ampli était déjà sur Tuner. Une version précédente de l’app permettait déjà de choisir TV et FM. `SITV` correspond à l’état relevé en veille |
-| `TMANDAB` | Sélectionner la bande DAB | **Fonctionne** depuis la FM : revient sur la dernière station DAB écoutée et envoie `TPANnn` si c’était une présélection (`TPAN01`), puis les blocs `DA…` du calage |
-| `TMANFM` | Sélectionner la bande FM | **Fonctionne depuis une station DAB stable** : renvoie `TPANOFF`, `TMANFM`, `TMANAUTO`, `TFANNAME` vide, `TFAN000000`, puis `TFAN008860` environ 0,7 s plus tard. **Ignoré pendant un calage DAB.** Les syntaxes `TMFM`, `TMAN FM` et `TMANAM` sont sans effet |
-| `TFANUP` / `TFANDOWN` | Station suivante ou précédente | **Fonctionne en DAB** : service suivant ou précédent dans l’ordre de `DAODR` (alphabétique : NOSTALGIE → NOSTALGIE 60/70 → Nostalgie+). Envoie `TPANOFF` si une présélection était active. Un premier `TFANUP` a mené à `DASTN No Service` (service listé mais non reçu), et `TFANDOWN` a été ignoré depuis cet état. En FM, l’effet de `TFANUP` et `TFANDOWN` (pas de fréquence ou recherche, selon `TMANAUTO` ou `TMANMANUAL`) n’a pas été testé |
-| `TPAN01` à `TPAN34` | Rappeler une présélection | **Fonctionne**. Envoie l’événement `TPANnn`, puis les blocs `DA…` décrits plus haut |
-| `TPANUP` / `TPANDOWN` | Présélection suivante ou précédente | **Fonctionne** (`TPAN10` → `TPAN11` → `TPAN10`) |
+| `SITUNER` / `SITV` | Sélectionner la source Tuner ou TV | Non testé dans ces essais. Une version précédente de l’app permettait déjà de choisir TV et FM |
+| `TMANDAB` | Sélectionner la bande DAB | **Fonctionne** depuis la FM : revient sur la dernière station DAB écoutée et envoie `TPANnn` si c’était une présélection, puis les blocs `DA…` du calage (jusqu’à 20 s avant le son) |
+| `TMANFM` | Sélectionner la bande FM | **Fonctionne depuis une station DAB stable** : renvoie `TPANOFF`, `TMANFM`, `TMANAUTO`, `TFANNAME` vide, `TFAN000000`, puis la fréquence environ 0,7 s plus tard. **Ignoré pendant un calage DAB.** Les syntaxes `TMFM`, `TMAN FM` et `TMANAM` sont sans effet |
+| `TMANAUTO` / `TMANMANUAL` | Mode recherche ou pas à pas en FM | **Fonctionne**, voir la section FM |
+| `TFANnnnnnn` | Fréquence FM directe | **Fonctionne** en FM. Hors bande : ignoré |
+| `TFANUP` / `TFANDOWN` | Station suivante ou précédente | **DAB** : service suivant ou précédent dans l’ordre de `DAODR`. Envoie `TPANOFF` si une présélection était active. **Ignoré depuis l’état `No Service`.** **FM** : recherche ou pas de 50 kHz selon le mode |
+| `TPAN01` à `TPAN34` | Rappeler une présélection | **Fonctionne**, y compris pour sortir de l’état `No Service`. Envoie l’événement `TPANnn`, puis les blocs `DA…` |
+| `TPANUP` / `TPANDOWN` | Présélection suivante ou précédente | **Fonctionne**, en sautant les présélections marquées `OPTPSTUNER ON` |
 | `TPANMEM` | Enregistrer la station courante dans une présélection | Non testé. Action d’écriture, à réserver à une demande explicite |
+| `DAODR ALP` / `DAODR MLT` | Ordre alphabétique ou par multiplex | **Fonctionne**. Remis sur `ALP` après les essais |
 | `MVUP` / `MVDOWN` / `MVxx` | Monter, baisser ou régler le volume | Non testé |
 | `MUON` / `MUOFF` | Activer ou couper la sourdine | Non testé |
-| `DAODR ALP` / `DAODR MLT` | Trier les stations par ordre alphabétique ou par multiplex | Non testé |
-
-La syntaxe de ce tableau vient du tableau des commandes du PDF, sauf `TPANUP`, `TPANDOWN`, `TPANMEM`, `MV…` et `MU…`, qui viennent de la connaissance générale du protocole Denon et restent à vérifier dans le PDF. Les espaces de `DA ?`, `DAODR ?` et `DADRC ?` ont été confirmés sur l’ampli. [Spécification Denon, commandes du tuner](https://allonis.com/media/kunena/attachments/814/DenonFY23-CY2022_AVR_PROTOCOL_V0221.pdf#page=8)
 
 ## Suite des essais et première version
 
-1. ~~Capturer `DA ?` sur une station DAB audible~~ : fait le 30/11/2026, voir plus haut. [Manuel Denon sur l’écoute DAB](https://manuals.denon.com/AVRX2800H/EU/fr/ZHOBSYafpgmimi.php)
-2. ~~Vérifier les événements lors d’un changement de station et d’un rappel de présélection~~ : fait. Les 34 présélections sont en DAB.
-3. En FM (`TMANFM`, depuis une station DAB stable), tester une station avec RDS pour connaître le format de `TFANNAME`, l’effet de `TFANUP` et `TFANDOWN` en mode `TMANAUTO` et `TMANMANUAL`, et le réglage direct de fréquence. Vérifier si rappeler une présélection DAB depuis la FM ramène directement en DAB (testé seulement avec `TMANDAB`). [Manuel Denon sur le tuner](https://manuals.denon.com/AVRX2800H/EU/fr/ZHOBSYtabkmgxx.php)
-4. Comparer avec l’écran de l’ampli les multiplex et fréquences incohérents (présélections 09 et 22) et les six présélections sans son.
-5. Tester `DAODR MLT` (puis revenir à `ALP`) pour voir l’effet sur l’ordre de `TFANUP`, et vérifier `OPTPSTUNER` (saut de présélection).
-6. Il n’existe toujours pas de commande pour lire la liste complète des services DAB, ni sur le port `23` ni sur le port `8080`. Le catalogue peut se constituer en parcourant les services avec `TFANUP` et en attendant `DAINF` à chaque fois, ce qui prend plusieurs minutes et change la station écoutée. Convenir de cet essai avant de le lancer. Garder la recherche automatique et l’écriture des présélections pour des actions explicites.
-7. Prévoir un petit serveur sur une machine du réseau local, qui dialogue avec le Denon en TCP et sert la page web à l’iPhone et à Windows. Points à respecter :
-   - garder une seule connexion au port `23` et se reconnecter en cas de perte ;
-   - commencer par l’état de l’ampli, la station courante, le multiplex, la qualité, le volume, la sourdine, les boutons précédent et suivant, et les présélections ;
-   - afficher « recherche en cours » après un changement de station, jusqu’à `DAINF` non vide ou `SYSDA AAC`, et ignorer `DAQUA` et `DAFRQ` pendant ce temps ;
-   - vérifier chaque commande par l’événement attendu, car l’ampli ignore certaines commandes pendant un calage sans renvoyer d’erreur ;
-   - gérer les deux bandes : en FM, afficher `TFAN` et `TFANNAME` au lieu des champs `DA…` ;
-   - relire `DA ?` régulièrement, puisque l’ampli n’envoie rien sans changement de station ;
-   - ne pas se fier aux noms d’`OPTPN ?` : garder dans l’app le vrai nom (`DASTN`) relevé lors du dernier rappel de chaque présélection, en utilisant le tableau ci-dessus comme point de départ ;
-   - stocker les favoris de l’app localement, et afficher l’état de veille et les champs réellement disponibles.
+Fait : capture de `DA ?` sur des stations audibles, événements lors d’un changement de station, parcours des présélections, FM (recherche, pas à pas, fréquence directe, RDS), ordre par multiplex, saut des présélections, plusieurs clients, temps de réponse. [Manuel Denon sur l’écoute DAB](https://manuals.denon.com/AVRX2800H/EU/fr/ZHOBSYafpgmimi.php)
 
-Le port `1255` correspond à une interface HEOS distincte dans la documentation Denon. Aucun essai HEOS n’a été réalisé et son intérêt pour le tuner intégré reste à établir. [Spécification HEOS de Denon](https://assets.denon.com/documentmaster/us/heos_cli_protocolspecification-version.pdf#page=5)
+Reste à faire :
+
+1. Terminer le catalogue DAB en gérant l’état `No Service`, si possible à plusieurs moments de la journée pour comparer la réception.
+2. Tester les commandes actives qu’un utilisateur enchaîne vite (clics répétés sur « suivant » ou sur les présélections), pour savoir si l’ampli les met en file, en ignore ou n’applique que la dernière.
+3. Tester le volume et la sourdine à très bas niveau (`MV00` à quelques crans au plus), et le format des réponses à `MVUP` et `MVDOWN` (pas de 0,5 dB).
+4. Tester la sélection des sources (`SITUNER`, `SITV`) et l’alimentation (`PWON`, `PWSTANDBY`, `ZMON`, `ZMOFF`), avec le délai d’au moins 1 s après `PWON`, et les événements envoyés.
+5. Vérifier que l’ampli envoie bien les événements quand on change de station, de volume ou de source avec la télécommande, et que la mise en veille automatique ne coupe pas le tuner.
+6. Avec l’utilisateur devant l’ampli : lancer une recherche DAB complète depuis la télécommande en enregistrant les événements, et comparer à l’écran les multiplex et fréquences incohérents (présélections 09 et 22). [Manuel Denon sur le tuner](https://manuals.denon.com/AVRX2800H/EU/fr/ZHOBSYtabkmgxx.php)
+7. Prévoir un petit serveur sur une machine du réseau local, qui dialogue avec le Denon en TCP et sert la page web à l’iPhone et à Windows. Points à respecter :
+   - une connexion au port `23`, reconnexion automatique en cas de perte, et traitement de chaque ligne reçue comme une mise à jour d’état (les réponses aux autres clients arrivent aussi) ;
+   - commencer par l’état de l’ampli, la source, la bande, la station courante, le multiplex, la qualité, le volume, la sourdine, les boutons précédent et suivant, et les présélections ;
+   - afficher « recherche en cours » après un changement de station, jusqu’à `DAINF` non vide ou `SYSDA AAC`, et ignorer `DAQUA` et `DAFRQ` pendant ce temps ;
+   - vérifier chaque commande par l’événement attendu, car l’ampli ignore certaines commandes pendant un calage ou depuis `No Service`, sans renvoyer d’erreur ;
+   - sortir automatiquement de l’état `No Service` ;
+   - gérer les deux bandes : en FM, afficher `TFAN` et `TFANNAME` au lieu des champs `DA…`, et proposer la recherche, le pas à pas et la fréquence directe ;
+   - relire `DA ?` régulièrement, puisque l’ampli n’envoie rien sans changement de station ;
+   - ne pas se fier aux noms d’`OPTPN ?` : garder le vrai nom (`DASTN`) relevé lors du dernier rappel de chaque présélection ;
+   - afficher les réglages qui changent le son de la radio (Dynamic Volume, Dynamic EQ, Restorer) ;
+   - stocker les favoris de l’app localement, et afficher l’état de veille et les champs réellement disponibles.
