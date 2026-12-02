@@ -173,7 +173,10 @@ class Store:
             entry = {"name": name}
             self.data["catalogue"].append(entry)
             self.data["catalogue"].sort(key=lambda s: s["name"].lower())
-        entry["status"] = info["status"]
+        if info["status"] == "active" or entry.get("status") != "active" or info.get("verified"):
+            entry["status"] = info["status"]      # une observation au passage ne déclasse pas un service actif
+        else:
+            entry["weak_seen"] = today
         entry["checked"] = today
         if info["status"] == "active":
             entry.update(ensemble=info["ensemble"], freq=info["freq"], quality=info["quality"])

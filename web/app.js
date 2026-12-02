@@ -233,7 +233,8 @@ function renderCat() {
   const term = $("#catSearch").value.trim().toLowerCase();
   const onlyActive = $("#catActive").checked;
   const sort = $("#catSort").value;
-  let rows = L.catalogue.filter((s) => (onlyActive ? s.status === "active" || s.status === "unknown" : s.status !== "absent")
+  // une recherche par nom montre tous les services correspondants, même masqués par le filtre
+  let rows = L.catalogue.filter((s) => (term ? true : onlyActive ? s.status === "active" || s.status === "unknown" : s.status !== "absent")
     && (!term || s.name.toLowerCase().includes(term) || (s.ensemble || "").toLowerCase().includes(term)));
   const key = { name: (s) => s.name.toLowerCase(), ensemble: (s) => (s.ensemble || "") + s.name.toLowerCase(), quality: (s) => -(s.quality ?? -1) };
   rows.sort((a, b) => { const x = key[sort](a), y = key[sort](b); return x < y ? -1 : x > y ? 1 : 0; });
