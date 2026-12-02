@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#181b22" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Denon" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
+  <title>Denon Tuner</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <img src="icon.svg" class="logo" alt="" />
+      <div>
+        <div class="title">Denon AVR-X2800H</div>
+        <div class="subtitle"><span class="dot" id="connDot"></span> <span id="connText">Connexion…</span></div>
+      </div>
+    </div>
+    <div class="actions">
+      <div class="seg" id="sourceSeg"></div>
+      <button class="btn btn-power" id="btnPower" title="Allumer ou éteindre la zone principale">&#x23FB;</button>
+    </div>
+  </header>
+
+  <div class="stats-row">
+    <div class="stat-card"><div class="stat-title">Source</div><div class="stat-val" id="statSource">–</div></div>
+    <div class="stat-card"><div class="stat-title">Bande</div><div class="stat-val" id="statBand">–</div></div>
+    <div class="stat-card"><div class="stat-title">Qualité</div><div class="stat-val" id="statQuality">–</div></div>
+    <div class="stat-card"><div class="stat-title">Volume</div><div class="stat-val" id="statVolume">–</div></div>
+  </div>
+
+  <main class="main">
+    <section class="card now" id="nowCard">
+      <div class="now-head">
+        <span class="pill" id="lockPill">–</span>
+        <span class="now-preset" id="nowPreset"></span>
+        <span class="now-band-tag" id="nowBandTag"></span>
+      </div>
+      <div class="now-name" id="nowName">–</div>
+      <div class="now-meta" id="nowMeta"></div>
+      <div class="qual" id="qualWrap">
+        <div class="qual-track"><div class="qual-fill" id="qualFill"></div></div>
+        <span class="qual-label" id="qualLabel"></span>
+      </div>
+      <div class="now-ctrl">
+        <button class="btn btn-big" data-step="-1" title="Station précédente">&#9664;&#9664;</button>
+        <div class="now-ctrl-mid">
+          <button class="btn" data-preset-step="-1" title="Présélection précédente">P&minus;</button>
+          <span class="pending" id="pending"></span>
+          <button class="btn" data-preset-step="1" title="Présélection suivante">P+</button>
+        </div>
+        <button class="btn btn-big" data-step="1" title="Station suivante">&#9654;&#9654;</button>
+      </div>
+      <button class="fav-toggle" id="favNow" title="Ajouter aux favoris">&#9734;</button>
+    </section>
+
+    <section class="card vol">
+      <button class="btn btn-round" id="volDown" aria-label="Baisser le volume">&minus;</button>
+      <div class="vol-mid">
+        <input type="range" id="volSlider" min="0" max="60" step="0.5" aria-label="Volume" />
+        <div class="vol-read"><span id="volDb">–</span><span class="vol-limit" id="volLimit"></span></div>
+      </div>
+      <button class="btn btn-round" id="volUp" aria-label="Monter le volume">+</button>
+      <button class="btn btn-mute" id="btnMute">Sourdine</button>
+    </section>
+
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-tab="favorites">Favoris</button>
+      <button class="tab" data-tab="presets">Présélections</button>
+      <button class="tab" data-tab="catalogue">Services DAB</button>
+      <button class="tab" data-tab="fm">FM</button>
+      <button class="tab" data-tab="settings">Réglages</button>
+    </nav>
+
+    <section class="tabpanel" data-panel="favorites">
+      <div class="panel-bar">
+        <span class="hint" id="favHint"></span>
+        <button class="btn btn-mini" id="favEdit">Organiser</button>
+      </div>
+      <div class="tiles" id="favTiles"></div>
+    </section>
+
+    <section class="tabpanel hidden" data-panel="presets">
+      <div class="tiles" id="presetTiles"></div>
+    </section>
+
+    <section class="tabpanel hidden" data-panel="catalogue">
+      <div class="panel-bar">
+        <input type="search" id="catSearch" placeholder="Rechercher un service ou un multiplex" />
+        <label class="switch"><input type="checkbox" id="catActive" checked /> <span>Actifs seulement</span></label>
+        <select id="catSort">
+          <option value="name">Tri par nom</option>
+          <option value="ensemble">Tri par multiplex</option>
+          <option value="quality">Tri par qualité</option>
+        </select>
+      </div>
+      <div class="hint" id="catHint"></div>
+      <div class="card"><div class="tablewrap"><table class="table" id="catTable">
+        <thead><tr><th>Service</th><th>Multiplex</th><th class="hide-s">Canal</th><th>État</th><th class="hide-s">Vérifié</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table></div></div>
+    </section>
+
+    <section class="tabpanel hidden" data-panel="fm">
+      <div class="card fm-card">
+        <div class="fm-row">
+          <label for="fmFreq">Fréquence</label>
+          <input type="number" id="fmFreq" min="87.5" max="108" step="0.05" inputmode="decimal" placeholder="93.50" />
+          <span>MHz</span>
+          <button class="btn btn-success" id="fmGo">Écouter</button>
+        </div>
+        <div class="fm-row">
+          <span class="lbl">Boutons ◀◀ ▶▶</span>
+          <div class="seg" id="fmModeSeg">
+            <button data-mode="AUTO">Recherche</button>
+            <button data-mode="MANUAL">Pas de 50 kHz</button>
+          </div>
+        </div>
+      </div>
+      <div class="hint">Stations reçues lors de la recherche du 30/11/2026. Touchez pour écouter.</div>
+      <div class="tiles" id="fmTiles"></div>
+    </section>
+
+    <section class="tabpanel hidden" data-panel="settings">
+      <div class="card settings">
+        <div class="set-row">
+          <div><div class="set-title">Dynamic Volume</div><div class="set-hint">Compresse la dynamique. Réglage propre à chaque source.</div></div>
+          <div class="seg" data-setting="dynvol">
+            <button data-v="OFF">Off</button><button data-v="LIT">Léger</button><button data-v="MED">Moyen</button><button data-v="HEV">Fort</button>
+          </div>
+        </div>
+        <div class="set-row">
+          <div><div class="set-title">Dynamic EQ</div><div class="set-hint">Renforce graves et aigus à bas volume.</div></div>
+          <div class="seg" data-setting="dyneq"><button data-v="OFF">Off</button><button data-v="ON">On</button></div>
+        </div>
+        <div class="set-row">
+          <div><div class="set-title">Restorer</div><div class="set-hint">Améliore les sources compressées (DAB en AAC).</div></div>
+          <div class="seg" data-setting="restorer">
+            <button data-v="OFF">Off</button><button data-v="MODE1">1</button><button data-v="MODE2">2</button><button data-v="MODE3">3</button>
+          </div>
+        </div>
+        <div class="set-row">
+          <div><div class="set-title">Plafond de volume de l'app</div><div class="set-hint">L'app n'envoie jamais de volume au-dessus.</div></div>
+          <select id="setLimit"></select>
+        </div>
+        <div class="set-row">
+          <div><div class="set-title">Garder l'ampli allumé sur le tuner</div><div class="set-hint">Sans action, l'ampli se met en veille au bout de 15 min. L'app l'en empêche pendant :</div></div>
+          <select id="setKeep">
+            <option value="0">Jamais</option><option value="60">1 h</option><option value="180">3 h</option>
+            <option value="360">6 h</option><option value="720">12 h</option>
+          </select>
+        </div>
+        <div class="set-row">
+          <div><div class="set-title">État de l'ampli</div><div class="set-hint" id="setInfo"></div></div>
+          <button class="btn btn-mini" id="btnRefresh">Relire</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast hidden" id="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>

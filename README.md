@@ -1,1 +1,49 @@
-# Denon-Control-App
+# Denon Control App
+
+Télécommande web du tuner DAB/FM de l'ampli Denon AVR-X2800H, utilisable sur iPhone et sur Windows depuis le réseau local.
+
+Un petit serveur Python, sur une machine du réseau, garde une connexion au port `23` de l'ampli et sert la page. Toutes les pages ouvertes reçoivent l'état en direct, y compris les actions faites à la télécommande.
+
+## Lancer
+
+```
+python3 server/app.py                      # ampli 192.168.1.156, page sur le port 8095
+python3 server/app.py --denon 192.168.1.156 --port 8095
+```
+
+Puis ouvrir `http://<adresse du serveur>:8095/`. Sur iPhone, « Partager » puis « Sur l'écran d'accueil » l'installe comme une app.
+
+Aucune dépendance hors de la bibliothèque standard (Python 3.9 ou plus).
+
+Service permanent (démarrage automatique) :
+
+```
+sudo cp deploy/denon-control.service /etc/systemd/system/
+sudo systemctl enable --now denon-control
+```
+
+## Ce que fait la page
+
+- État de l'ampli, source (Tuner / TV), allumage et extinction de la zone principale (`ZMON` / `ZMOFF`).
+- Station en cours : nom, multiplex, canal, genre, qualité de réception, état du calage (« Recherche… » tant que la station n'est pas calée, les valeurs provisoires sont masquées).
+- Station précédente et suivante (les clics sont mis en file, un `TFANUP` à la fois), présélection précédente et suivante.
+- Volume (curseur et pas de 0,5 dB) avec un plafond réglable, sourdine.
+- Favoris propres à l'app, triables et renommables, partagés entre tous les appareils (présélections DAB et fréquences FM).
+- Présélections avec leur vrai nom, appris à chaque rappel (les noms renvoyés par l'ampli ne sont pas fiables).
+- Catalogue des services DAB, avec l'option « actifs seulement », mis à jour à chaque station calée.
+- FM : fréquence directe, recherche ou pas de 50 kHz, liste des stations reçues.
+- Réglages audio de la source : Dynamic Volume, Dynamic EQ, Restorer.
+- Maintien en éveil : sur le tuner, l'app empêche la mise en veille automatique (15 min) pendant une durée réglable après la dernière action.
+
+Un clic sur une station depuis la TV passe d'abord sur le tuner. L'app n'allume jamais l'ampli d'elle-même, car l'allumage règle le volume à -50 dB.
+
+## Fichiers
+
+- `server/denon.py` : connexion à l'ampli, analyse des lignes reçues, règles de calage, file des clics.
+- `server/app.py` : serveur HTTP, flux d'état (`/api/events`), actions (`/api/action`), stockage.
+- `web/` : la page (style repris de DABcast).
+- `data/seed.json` : présélections, catalogue DAB et stations FM relevés lors des essais (généré par `tools/seed_from_codex.py` depuis `CODEX.md`).
+- `data/store.json` : données de l'app (favoris, catalogue à jour, réglages), créé au premier lancement, non versionné.
+- `tools/fake_denon.py` : simulateur de l'ampli pour développer sans le toucher (`python3 tools/fake_denon.py`, puis `python3 server/app.py --denon 127.0.0.1:2323`).
+
+Les notes détaillées sur le protocole et les essais sont dans [CODEX.md](CODEX.md).

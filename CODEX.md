@@ -397,7 +397,7 @@ L’ampli n’a pas de commande pour lister les services, ni pour aller directem
 
 **La liste contient de nombreux « No Service » intercalés**, probablement des services captés lors d’une ancienne recherche et qui ne sont plus reçus. `TFANUP` et `TFANDOWN` restent bloqués dessus. Chaque parcours s’arrêtait donc au bout de 1 à 22 services, d’où le départ depuis chaque présélection. Même ainsi, quelques services restent sans doute cachés entre deux « No Service ».
 
-Résultat : 105 services, dont 62 avec du son le 01/12/2026. La liste mêle des multiplex de Paris, Reims, Metz, du Hainaut, de Namur-Luxembourg, et d’autres (CleroMux, DBCST TEST, EXPE TDF TFL 5A). La réception change d’une heure à l’autre : la présélection 04 (RTL2 DAB+) jouait le 30/11 au soir et donnait « No Service » le 01/12.
+Résultat : 105 services, dont 63 avec du son le 01/12/2026. La liste mêle des multiplex de Paris, Reims, Metz, du Hainaut, de Namur-Luxembourg, et d’autres (CleroMux, DBCST TEST, EXPE TDF TFL 5A). La réception change d’une heure à l’autre : la présélection 04 (RTL2 DAB+) jouait le 30/11 au soir et donnait « No Service » le 01/12.
 
 Pour les services sans son, `DAENL` et `DAFRQ` restent souvent des valeurs provisoires, voire celles de la station précédente. Exemples : MON PETIT INTER relevé sur `8B` puis `9C`, CROONER RADIO affiché « PARIS 6A » sur `7B`, qui est la fréquence de DBCST TEST. Les colonnes multiplex et fréquence ne sont fiables que pour les lignes « oui ».
 
@@ -551,7 +551,7 @@ Reste à faire :
 4. Revérifier le catalogue DAB à un autre moment de la journée, et chercher les services cachés entre deux « No Service ».
 5. Établir la signification de `MVMAX`, `OPSTS` et `TFANCMP`.
 6. Tester `PWSTANDBY`, et une écoute FM de plus de 15 minutes sans requête.
-7. Prévoir un petit serveur sur une machine du réseau local, qui dialogue avec le Denon en TCP et sert la page web à l’iPhone et à Windows. Points à respecter :
+7. Règles suivies par le serveur de l’interface (première version faite le 02/12/2026, voir plus bas). Un petit serveur sur une machine du réseau local dialogue avec le Denon en TCP et sert la page web à l’iPhone et à Windows. Points à respecter :
    - une connexion au port `23`, reconnexion automatique en cas de perte, et traitement de chaque ligne reçue comme une mise à jour d’état (les réponses aux autres clients arrivent aussi) ;
    - allumer et éteindre avec `ZMON` / `ZMOFF`, et prévoir le volume d’allumage `MV30` ;
    - interroger l’ampli régulièrement pendant l’utilisation (cela empêche la mise en veille), et cesser quand personne ne s’en sert ;
@@ -565,3 +565,33 @@ Reste à faire :
    - ne pas se fier aux noms d’`OPTPN ?` : garder le vrai nom (`DASTN`) relevé lors du dernier rappel de chaque présélection ;
    - afficher les réglages qui changent le son de la radio (Dynamic Volume, Dynamic EQ, Restorer) ;
    - stocker les favoris de l’app localement, et afficher l’état de veille et les champs réellement disponibles.
+
+## Interface web, première version (02/12/2026)
+
+Code dans `server/` et `web/`, mode d’emploi dans `README.md`. Le serveur tourne sur le Pi (`192.168.1.163`), page sur le port `8095`. Il est écrit en Python sans dépendance, et le style de la page reprend celui de DABcast (`/opt/dabcast/web`).
+
+### Fonctionnement
+
+- **Une connexion au port `23`**, reconnectée automatiquement (délai doublé jusqu’à 30 s). Chaque ligne reçue met à jour l’état, qui est poussé aux pages ouvertes par un flux d’événements (`/api/events`). Les actions passent par `/api/action`, avec une liste fermée d’actions : aucune commande brute ne peut être envoyée depuis la page.
+- **Calage** : « Recherche… » dès qu’un nouveau `DASTN` arrive. La station est calée sur `DAINF` non vide ou `SYSDA AAC`. Au bout de 25 s sans calage, elle passe en « signal faible ». Pendant le calage, le multiplex, le canal et la qualité ne sont pas affichés.
+- **Accents** : l’ampli remplace les caractères accentués par des espaces. Le serveur rétablit le nom quand il le connaît déjà (relevés et catalogue), par exemple `M tropolitain 1` → Métropolitain 1.
+- **Station suivante ou précédente** : clics mis en file. Un `TFANUP` est envoyé, puis le suivant seulement 0,3 s après l’arrivée du nouveau `DASTN` (4 s au maximum). En FM, la recherche est finie quand les événements `TFAN…` cessent depuis 1,2 s. Depuis « No Service », ◀◀ et ▶▶ rappellent la dernière présélection, seule façon d’en sortir.
+- **Bascule en FM** : `TMANFM` étant ignoré pendant un calage, le serveur attend le calage et réessaie une fois. `TFAN000000`, envoyé pendant la bascule, est ignoré.
+- **Un clic sur une station depuis la TV** envoie d’abord `SITUNER`, attend l’événement `SITUNER` puis 1,5 s, et rappelle la station. L’app refuse de jouer une station quand l’ampli est éteint : elle ne l’allume jamais d’elle-même, à cause du volume d’allumage `MV30`.
+- **Volume** : plafond réglable dans l’app (par défaut `MV60`, -20 dB). Aucune commande au-dessus n’est envoyée, ni par le curseur ni par +.
+- **Relecture** : sur le tuner uniquement. Toutes les 5 s (2 s pendant un calage) tant qu’une page est ouverte et qu’une action a eu lieu dans les 10 dernières minutes, pour suivre la qualité. Puis toutes les 30 s (la fréquence vérifiée le 01/12) pendant la durée de maintien en éveil réglée dans l’app (3 h par défaut, « jamais » possible), ce qui empêche la veille automatique. Au-delà, plus aucune requête : l’ampli se met en veille normalement.
+- **Données** : `data/seed.json` (présélections, catalogue et FM relevés, générés depuis ce fichier par `tools/seed_from_codex.py`). `data/store.json` (non versionné) garde les favoris, les réglages de l’app, le catalogue à jour (état, qualité et date à chaque station calée) et le vrai nom de chaque présélection, appris à chaque rappel.
+- **Simulateur** : `tools/fake_denon.py` reproduit les comportements relevés (calage en plusieurs blocs, « No Service », `TFANUP` ignoré pendant un changement, `TMANFM` ignoré pendant un calage, `MV30` à l’allumage). Les essais de la logique ont été faits sur le simulateur. Sur l’ampli réel, seules les requêtes de lecture du démarrage ont été envoyées.
+
+### Observé en branchant le serveur sur l’ampli (source TV)
+
+- Sur la source TV, `DA ?` renvoie un bloc vide (`DASTN` vide, `DAQUA 100`) alors que `TPAN01` est actif : le tuner ne reçoit rien tant qu’il n’est pas la source. La page affiche alors « Source TV ».
+- `MVMAX 85` avec `MV455` sur la TV : nouvelle valeur de `MVMAX`, toujours inexpliquée.
+- Lignes reçues en réponse à `SI?` et `MS?` sur la TV, non utilisées : `SVOFF`, `SVGAME1`, `VSSCHOFF`, `VSVPMAUTO`, `OPALSSET ON`, `OPALSDSP ON`, `OPALSVAL 046` (le réglage de synchronisation audio à 46 ms), `PSDRC OFF`, `PSLFE 00`, `PSBAS 50`, `PSTRE 50`, `OPINFINS…`, `OPINFASP…`.
+
+### Reste à faire pour l’interface
+
+1. Essayer la page sur l’ampli avec l’utilisateur : présélections, suivant et précédent, FM, volume, réglages audio (`PSRSTR MODE1` à `MODE3` n’ont jamais été envoyés à l’ampli).
+2. Vérifier qu’une relecture de `TFANNAME?` empêche aussi la veille en FM (vérifié seulement avec `DA ?` en DAB).
+3. Enregistrer un service en présélection (`TPANMEM01` à `TPANMEM56`), avec l’accord de l’utilisateur, pour rendre jouables en un clic les services du catalogue qui ne sont pas en présélection.
+4. Installer le service systemd (`deploy/denon-control.service`) une fois la page validée.

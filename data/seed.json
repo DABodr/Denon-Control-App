@@ -1,0 +1,1011 @@
+{
+ "presets": {
+  "01": {
+   "name": "NOSTALGIE",
+   "ensemble": "Métropolitain 1",
+   "freq": "9D:208.064MHz",
+   "sound": true
+  },
+  "02": {
+   "name": "NOSTALGIE 60/70",
+   "ensemble": "Métropolitain 1",
+   "freq": "9D:208.064MHz",
+   "sound": true
+  },
+  "03": {
+   "name": "VIRGIN RADIO",
+   "ensemble": "REIMS 9B",
+   "freq": "9B:204.640MHz",
+   "sound": false
+  },
+  "04": {
+   "name": "RTL2 DAB+",
+   "ensemble": "Métropolitain 1",
+   "freq": "9D:208.064MHz",
+   "sound": true
+  },
+  "05": {
+   "name": "CHANTE FRANCE",
+   "ensemble": "REIMS 9A",
+   "freq": "9A:202.928MHz",
+   "sound": true
+  },
+  "06": {
+   "name": "La Station B",
+   "ensemble": "CleroMux",
+   "freq": "instable (5A, 7B, 12D)",
+   "sound": false
+  },
+  "07": {
+   "name": "RFM DAB+",
+   "ensemble": "Métropolitain 2",
+   "freq": "8B:197.648MHz",
+   "sound": true
+  },
+  "08": {
+   "name": "RFI PARIS",
+   "ensemble": "PARIS 6A",
+   "freq": "6A:181.936MHz",
+   "sound": false
+  },
+  "09": {
+   "name": "ADO dab+",
+   "ensemble": "PARIS 6A",
+   "freq": "9A:202.928MHz",
+   "sound": true
+  },
+  "10": {
+   "name": "NOVA",
+   "ensemble": "REIMS 9A",
+   "freq": "9A:202.928MHz",
+   "sound": true
+  },
+  "11": {
+   "name": "Sud Radio BE",
+   "ensemble": "NAM-LUX 1",
+   "freq": "5B:176.640MHz",
+   "sound": true
+  },
+  "12": {
+   "name": "ICI CHAMPAGNE",
+   "ensemble": "REIMS 9A",
+   "freq": "9A:202.928MHz",
+   "sound": true
+  },
+  "13": {
+   "name": "NRJ",
+   "ensemble": "Métropolitain 1",
+   "freq": "9D:208.064MHz",
+   "sound": true
+  },
+  "14": {
+   "name": "RVM-REIMS",
+   "ensemble": "REIMS 9B",
+   "freq": "9B:204.640MHz",
+   "sound": true
+  },
+  "15": {
+   "name": "MAXXIMUM",
+   "ensemble": "PARIS 6A",
+   "freq": "6A:181.936MHz",
+   "sound": false
+  },
+  "16": {
+   "name": "EUROPE 2 DAB+",
+   "ensemble": "Métropolitain 2",
+   "freq": "8B:197.648MHz",
+   "sound": true
+  },
+  "17": {
+   "name": "GENERATIONS",
+   "ensemble": "REIMS 9B",
+   "freq": "9B:204.640MHz",
+   "sound": true
+  },
+  "18": {
+   "name": "Radio Motown",
+   "ensemble": "CleroMux",
+   "freq": "11C:220.352MHz",
+   "sound": false
+  },
+  "19": {
+   "name": "bel RTL",
+   "ensemble": "HAINAUT 1",
+   "freq": "5B:176.640MHz",
+   "sound": true
+  },
+  "20": {
+   "name": "RTL2 DAB+",
+   "ensemble": "Métropolitain 1",
+   "freq": "9D:208.064MHz",
+   "sound": true
+  },
+  "21": {
+   "name": "MELODY",
+   "ensemble": "REIMS 9A",
+   "freq": "9A:202.928MHz",
+   "sound": true
+  },
+  "22": {
+   "name": "CROONER RADIO",
+   "ensemble": "PARIS 6A",
+   "freq": "7B:190.640MHz",
+   "sound": true
+  },
+  "23": {
+   "name": "CHERIE FM",
+   "ensemble": "Métropolitain 1",
+   "freq": "9D:208.064MHz",
+   "sound": true
+  },
+  "24": {
+   "name": "Radio Contact",
+   "ensemble": "HAINAUT 1",
+   "freq": "5B:176.640MHz",
+   "sound": true
+  },
+  "25": {
+   "name": "MON PETIT INTER",
+   "ensemble": "Métropolitain 2",
+   "freq": "8B:197.648MHz",
+   "sound": false
+  },
+  "26": {
+   "name": "RIRE ET CHANSONS",
+   "ensemble": "Métropolitain 1",
+   "freq": "9D:208.064MHz",
+   "sound": true
+  },
+  "27": {
+   "name": "SKYROCK",
+   "ensemble": "Métropolitain 1",
+   "freq": "9D:208.064MHz",
+   "sound": true
+  },
+  "28": {
+   "name": "Tipik",
+   "ensemble": "HAINAUT 2",
+   "freq": "6C:185.360MHz",
+   "sound": true
+  },
+  "29": {
+   "name": "NRJ Belgique",
+   "ensemble": "NAM-LUX 1",
+   "freq": "5B:176.640MHz",
+   "sound": true
+  },
+  "30": {
+   "name": "OUI FM dab+",
+   "ensemble": "REIMS 9A",
+   "freq": "9A:202.928MHz",
+   "sound": true
+  },
+  "31": {
+   "name": "NRJ Belgique",
+   "ensemble": "HAINAUT 1",
+   "freq": "5B:176.640MHz",
+   "sound": true
+  },
+  "32": {
+   "name": "EUROPE 1 DAB+",
+   "ensemble": "Métropolitain 2",
+   "freq": "8B:197.648MHz",
+   "sound": true
+  },
+  "33": {
+   "name": "CHAMPAGNE FM",
+   "ensemble": "REIMS 9B",
+   "freq": "9B:204.640MHz",
+   "sound": true
+  },
+  "34": {
+   "name": "Classic 21",
+   "ensemble": "HAINAUT 1",
+   "freq": "5B:176.640MHz",
+   "sound": true
+  }
+ },
+ "catalogue": [
+  {
+   "name": "ADO dab+",
+   "ensemble": "PARIS 6A",
+   "freq": "9A:202.928MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "AIRZEN RADIO",
+   "ensemble": "Métropolitain 1",
+   "freq": "9D:208.064MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "Antinea Radio",
+   "ensemble": "METZ 5A",
+   "freq": "5A:174.928MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "bel RTL",
+   "ensemble": "HAINAUT 1",
+   "freq": "5B:176.640MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "Beur FM",
+   "ensemble": "PARIS 6A",
+   "freq": "6A:181.936MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "BFM BUSINESS",
+   "ensemble": "Métropolitain 2",
+   "freq": "9C:206.352MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "BFM RADIO",
+   "ensemble": "Métropolitain 2",
+   "freq": "8B:197.648MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "Blues Caf  Radio",
+   "ensemble": "CleroMux",
+   "freq": "11C:220.352MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "BRF 1",
+   "ensemble": "NAM-LUX 2",
+   "freq": "6C:185.360MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "BRF 2",
+   "ensemble": "NAM-LUX 2",
+   "freq": "6C:185.360MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "BULLE FM",
+   "ensemble": "REIMS 9B",
+   "freq": "9B:204.640MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "CAMPUS LORRAINE",
+   "ensemble": "METZ 5A",
+   "freq": "5A:174.928MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "Capital London",
+   "ensemble": "DBCST TEST",
+   "freq": "7B:190.640MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "CHAMPAGNE FM",
+   "ensemble": "REIMS 9B",
+   "freq": "9B:204.640MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "CHANTE FRANCE",
+   "ensemble": "REIMS 9A",
+   "freq": "9A:202.928MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "CHERIE FM",
+   "ensemble": "Métropolitain 1",
+   "freq": "9D:208.064MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "CHERIE FM METZ",
+   "ensemble": "METZ 5A",
+   "freq": "5A:174.928MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "Classic 21",
+   "ensemble": "HAINAUT 1",
+   "freq": "5B:176.640MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "Contact MAX",
+   "ensemble": "HAINAUT 2",
+   "freq": "6C:185.360MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "CROONER RADIO",
+   "ensemble": "PARIS 6A",
+   "freq": "7B:190.640MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "DABotify",
+   "ensemble": "DBCST TEST",
+   "freq": "7B:190.640MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "ELDORADIO",
+   "ensemble": "DBCST TEST",
+   "freq": "5A:174.928MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "EUROPE 1 DAB+",
+   "ensemble": "Métropolitain 2",
+   "freq": "9C:206.352MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "EUROPE 2 DAB+",
+   "ensemble": "Métropolitain 2",
+   "freq": "8B:197.648MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "FG DANCE",
+   "ensemble": "DBCST TEST",
+   "freq": "7B:190.640MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "FG REMIX",
+   "ensemble": "DBCST TEST",
+   "freq": "7B:190.640MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "FG. DJ RADIO",
+   "ensemble": "REIMS 9A",
+   "freq": "9A:202.928MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "FG.CHIC",
+   "ensemble": "PARIS 6A",
+   "freq": "6A:181.936MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "FG.DANCE",
+   "ensemble": "PARIS 6A",
+   "freq": "7B:190.640MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "FIP",
+   "ensemble": "Métropolitain 2",
+   "freq": "9C:206.352MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "FRANCE CULTURE",
+   "ensemble": "Métropolitain 2",
+   "freq": "8B:197.648MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "FRANCE INFO",
+   "ensemble": "Métropolitain 2",
+   "freq": "9C:206.352MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "FRANCE INTER",
+   "ensemble": "Métropolitain 2",
+   "freq": "9C:206.352MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "FRANCE MUSIQUE",
+   "ensemble": "Métropolitain 2",
+   "freq": "9C:206.352MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "FUN RADIO DAB+",
+   "ensemble": "Métropolitain 1",
+   "freq": "9D:208.064MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "GENERATIONS",
+   "ensemble": "METZ 5A",
+   "freq": "9B:204.640MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "ICI CHAMPAGNE",
+   "ensemble": "REIMS 9A",
+   "freq": "9A:202.928MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "INSIDE RADIO",
+   "ensemble": "NAM-LUX 2",
+   "freq": "6C:185.360MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "IP Music",
+   "ensemble": "CleroMux",
+   "freq": "12D:229.072MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "KTO Radio",
+   "ensemble": "Métropolitain 2",
+   "freq": "9C:206.352MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "LATINA dab+",
+   "ensemble": "Métropolitain 1",
+   "freq": "9D:208.064MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "LIVENATION RADIO",
+   "ensemble": "PARIS 6A",
+   "freq": "6A:181.936MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "M RADIO",
+   "ensemble": "Métropolitain 1",
+   "freq": "9D:208.064MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "MAXXIMUM",
+   "ensemble": "PARIS 6A",
+   "freq": "6A:181.936MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "MELODY",
+   "ensemble": "METZ 5A",
+   "freq": "9A:202.928MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "MON PETIT INTER",
+   "ensemble": "Métropolitain 2",
+   "freq": "9C:206.352MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "MOUV'",
+   "ensemble": "Métropolitain 2",
+   "freq": "8B:197.648MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "Musiq3",
+   "ensemble": "HAINAUT 2",
+   "freq": "6C:185.360MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "Musiq3 Jazz",
+   "ensemble": "CleroMux",
+   "freq": "11C:220.352MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "Nostalgie",
+   "ensemble": "HAINAUT 1",
+   "freq": "5B:176.640MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "NOSTALGIE",
+   "ensemble": "Métropolitain 1",
+   "freq": "9D:208.064MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "NOSTALGIE 60/70",
+   "ensemble": "Métropolitain 1",
+   "freq": "9D:208.064MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "NOSTALGIE METZ",
+   "ensemble": "METZ 5A",
+   "freq": "5A:174.928MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "Nostalgie+",
+   "ensemble": "HAINAUT 2",
+   "freq": "6C:185.360MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "NOVA",
+   "ensemble": "REIMS 9A",
+   "freq": "9A:202.928MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "NRADIO",
+   "ensemble": "REIMS 9A",
+   "freq": "9A:202.928MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "NRJ",
+   "ensemble": "Métropolitain 1",
+   "freq": "9D:208.064MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "NRJ Belgique",
+   "ensemble": "HAINAUT 1",
+   "freq": "5B:176.640MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "NRJ METZ",
+   "ensemble": "METZ 5A",
+   "freq": "9B:204.640MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "NRJ PARIS",
+   "ensemble": "PARIS 6A",
+   "freq": "6A:181.936MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "NRJ REIMS",
+   "ensemble": "REIMS 9B",
+   "freq": "9B:204.640MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "NRJ+",
+   "ensemble": "HAINAUT 2",
+   "freq": "6C:185.360MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "ODR Media Player",
+   "ensemble": "CleroMux",
+   "freq": "11C:220.352MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "OUI FM dab+",
+   "ensemble": "REIMS 9A",
+   "freq": "9A:202.928MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "Phare FM",
+   "ensemble": "METZ 5A",
+   "freq": "5A:174.928MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "R J R",
+   "ensemble": "REIMS 9B",
+   "freq": "9B:204.640MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "RADIO CLASSIQUE",
+   "ensemble": "Métropolitain 1",
+   "freq": "9D:208.064MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "Radio Contact",
+   "ensemble": "HAINAUT 1",
+   "freq": "5B:176.640MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "RADIO GRAFFITI'S",
+   "ensemble": "REIMS 9B",
+   "freq": "9B:204.640MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "RADIO MARIAFR",
+   "ensemble": "REIMS 9B",
+   "freq": "9B:204.640MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "RADIO MAU-NAU",
+   "ensemble": "REIMS 9B",
+   "freq": "9B:204.640MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "RADIO MELODIE",
+   "ensemble": "METZ 5A",
+   "freq": "5A:174.928MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "Radio Motown",
+   "ensemble": "CleroMux",
+   "freq": "11C:220.352MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "Radio Orient",
+   "ensemble": "PARIS 6A",
+   "freq": "9A:202.928MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "RADIO PITCHOUN",
+   "ensemble": "REIMS 9B",
+   "freq": "9B:204.640MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "RFI PARIS",
+   "ensemble": "PARIS 6A",
+   "freq": "6A:181.936MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "RFM DAB+",
+   "ensemble": "Métropolitain 2",
+   "freq": "8B:197.648MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "RIRE ET CHANSONS",
+   "ensemble": "Métropolitain 1",
+   "freq": "9D:208.064MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "RMC",
+   "ensemble": "Métropolitain 2",
+   "freq": "9C:206.352MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "RTL",
+   "ensemble": "Métropolitain 1",
+   "freq": "9D:208.064MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "RTL RADIO",
+   "ensemble": "DBCST TEST",
+   "freq": "7B:190.640MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "RTL2 DAB+",
+   "ensemble": "Métropolitain 1",
+   "freq": "9D:208.064MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "RVM-REIMS",
+   "ensemble": "REIMS 9B",
+   "freq": "9B:204.640MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "SKYROCK",
+   "ensemble": "Métropolitain 1",
+   "freq": "9D:208.064MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "Skyrock Klassiks",
+   "ensemble": "DBCST TEST",
+   "freq": "7B:190.640MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "Sud Radio",
+   "ensemble": "HAINAUT 2",
+   "freq": "6A:181.936MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "SUD RADIO",
+   "ensemble": "REIMS 9A",
+   "freq": "9A:202.928MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "Sud Radio BE",
+   "ensemble": "NAM-LUX 1",
+   "freq": "5B:176.640MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "Swiss Pop",
+   "ensemble": "DBCST TEST",
+   "freq": "7B:190.640MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "TARMAC",
+   "ensemble": "HAINAUT 2",
+   "freq": "6C:185.360MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "Test",
+   "ensemble": "CleroMux",
+   "freq": "11C:220.352MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "TEST DAB+ TFL",
+   "ensemble": "EXPE TDF TFL 5A",
+   "freq": "5A:174.928MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "Tipik",
+   "ensemble": "HAINAUT 2",
+   "freq": "6C:185.360MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "TSF Jazz",
+   "ensemble": "REIMS 9A",
+   "freq": "9A:202.928MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "VIRGIN RADIO",
+   "ensemble": "REIMS 9B",
+   "freq": "9B:204.640MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "Viva +",
+   "ensemble": "HAINAUT 1",
+   "freq": "5B:176.640MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "Viva Charleroi",
+   "ensemble": "HAINAUT 1",
+   "freq": "5C:178.352MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "Viva Luxembourg",
+   "ensemble": "NAM-LUX 1",
+   "freq": "5B:176.640MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "Viva Mons",
+   "ensemble": "HAINAUT 1",
+   "freq": "5C:178.352MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "Viva Namur",
+   "ensemble": "NAM-LUX 1",
+   "freq": "5B:176.640MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "Viva Sport Cha",
+   "ensemble": "HAINAUT 1",
+   "freq": "5C:178.352MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "Viva Sport Lux",
+   "ensemble": "NAM-LUX 1",
+   "freq": "5B:176.640MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "Viva Sport Mons",
+   "ensemble": "HAINAUT 1",
+   "freq": "5C:178.352MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "Viva Sport Nam",
+   "ensemble": "NAM-LUX 1",
+   "freq": "5B:176.640MHz",
+   "status": "active",
+   "checked": "2026-12-01"
+  },
+  {
+   "name": "zz",
+   "ensemble": "METZ 5A",
+   "freq": "9B:204.640MHz",
+   "status": "silent",
+   "checked": "2026-12-01"
+  }
+ ],
+ "fm": [
+  {
+   "mhz": 90.1,
+   "name": "CULTURE"
+  },
+  {
+   "mhz": 90.6,
+   "name": "BOUTON"
+  },
+  {
+   "mhz": 91.8,
+   "name": "RIRE &"
+  },
+  {
+   "mhz": 93.5,
+   "name": "MUSIQUE"
+  },
+  {
+   "mhz": 94.6,
+   "name": "RCF51-08"
+  },
+  {
+   "mhz": 95.3,
+   "name": "RMC"
+  },
+  {
+   "mhz": 95.8,
+   "name": "INTER"
+  },
+  {
+   "mhz": 96.6,
+   "name": "CONTACT"
+  },
+  {
+   "mhz": 97.7,
+   "name": "RTL2"
+  },
+  {
+   "mhz": 99.4,
+   "name": "SKYROCK"
+  },
+  {
+   "mhz": 99.9,
+   "name": "EUROPE 2"
+  },
+  {
+   "mhz": 100.9,
+   "name": "ICICHAMP"
+  },
+  {
+   "mhz": 102.2,
+   "name": "CHAMP FM"
+  },
+  {
+   "mhz": 102.9,
+   "name": "EUROPE 1"
+  },
+  {
+   "mhz": 103.4,
+   "name": "RTL"
+  },
+  {
+   "mhz": 105.9,
+   "name": "INFO"
+  }
+ ]
+}

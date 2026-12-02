@@ -1,0 +1,14 @@
+[Unit]
+Description=Télécommande web du tuner Denon AVR-X2800H
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=odr
+WorkingDirectory=/home/odr/Denon-Control-App
+ExecStart=/usr/bin/python3 server/app.py --denon 192.168.1.156 --port 8095
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
