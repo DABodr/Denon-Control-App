@@ -96,7 +96,17 @@ function play(f) {
 }
 
 // ------------------------------------------------------------------ rendu
+function renderBanner() {
+  const b = S.banner;
+  $("#banner").classList.toggle("hidden", !b);
+  if (!b) return;
+  $("#bannerText").textContent = b.text;
+  $("#bannerSpin").classList.toggle("hidden", b.kind !== "busy");
+  $("#bannerClose").classList.toggle("hidden", b.kind === "busy");
+}
+
 function render() {
+  renderBanner();
   renderConn();
   renderTop();
   renderNow();
@@ -174,7 +184,9 @@ function renderNow() {
   $("#qualLabel").textContent = q == null ? (S.lock === "searching" ? "…" : "") : `${q} / 100`;
   $("#pending").textContent = S.pending_steps ? (S.pending_steps > 0 ? `+${S.pending_steps}` : S.pending_steps) : "";
   if (S.walk && onTuner()) {
-    $("#nowMeta").innerHTML = `Parcours de la liste (${S.walk.mode === "ALP" ? "alphabétique" : "par multiplex"}) · <b>${S.walk.count}</b> services relevés`;
+    $("#nowMeta").innerHTML = S.walk.mode === "presets"
+      ? `Relecture des présélections · <b>${S.walk.count}</b> / ${S.walk.total}`
+      : `Parcours de la liste · <b>${S.walk.count}</b> services relevés`;
     $("#pending").textContent = "…";
   }
   if (S.nav && onTuner()) {
@@ -237,7 +249,7 @@ function renderPresets() {
     const p = L.presets[n];
     const fav = L.favorites.some((f) => f.type === "preset" && f.n === n);
     return `<div class="tile ${onTuner() && S.band === "DAB" && S.preset === n ? "current" : ""} ${p.sound === false ? "dim" : ""}" data-preset="${n}">
-      <span class="dot ${p.sound === false ? "warn" : "ok"}" title="${p.sound === false ? "Pas de son au dernier essai" : "Son au dernier essai"}"></span>
+      <span class="dot ${p.sound === false ? "warn" : p.sound ? "ok" : ""}" title="${p.sound === false ? "Pas de son au dernier essai" : p.sound ? "Son au dernier essai" : "Réception non vérifiée"}"></span>
       <div class="tile-num">P${n} <span data-pfav="${n}" style="color:${fav ? "var(--yellow)" : "var(--muted)"}">${fav ? "★" : "☆"}</span></div>
       <div class="tile-name">${esc(p.name)}</div><div class="tile-sub">${esc(p.ensemble || "")}</div></div>`;
   }).join("") || `<div class="empty">Aucune présélection connue.</div>`;
@@ -271,7 +283,7 @@ function renderCat() {
 function renderWalk() {
   const w = S.walk;
   $("#walkInfo").textContent = w
-    ? `Parcours en cours (${w.mode === "ALP" ? "ordre alphabétique" : "ordre par multiplex"}) : ${w.count} services… ${w.name || ""}`
+    ? (w.mode === "presets" ? `Relecture des présélections : ${w.count} / ${w.total}…` : `Parcours en cours : ${w.count} services… ${w.name || ""}`)
     : "Après une recherche DAB faite avec la télécommande, actualisez la liste pour y ajouter les nouveaux services.";
   $("#walkQuick").classList.toggle("hidden", !!w);
   $("#walkCheck").classList.toggle("hidden", !!w);
@@ -405,6 +417,10 @@ $("#walkCheck").addEventListener("click", () => {
   if (confirm("Parcourir la liste en vérifiant la réception de chaque service (20 à 30 min) ?\n\nL'ampli passe en sourdine et change de station en continu, puis revient sur la station actuelle.")) act("walk", { check: true });
 });
 $("#walkStop").addEventListener("click", () => act("stop"));
+$("#bannerClose").addEventListener("click", () => act("banner_close"));
+$("#presetsRefresh").addEventListener("click", () => {
+  if (confirm("Rappeler toutes les présélections pour relever leur vrai nom (environ 1 min) ?\n\nL'ampli passe en sourdine, puis revient sur la station actuelle.")) act("presets_refresh");
+});
 
 // Raccourcis clavier (Windows)
 document.addEventListener("keydown", (e) => {

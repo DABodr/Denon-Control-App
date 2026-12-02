@@ -28,6 +28,12 @@
     </div>
   </header>
 
+  <div class="banner hidden" id="banner">
+    <span class="banner-spin" id="bannerSpin"></span>
+    <span class="banner-text" id="bannerText"></span>
+    <button class="banner-close" id="bannerClose" aria-label="Fermer">✕</button>
+  </div>
+
   <div class="stats-row">
     <div class="stat-card"><div class="stat-title">Source</div><div class="stat-val" id="statSource">–</div></div>
     <div class="stat-card"><div class="stat-title">Bande</div><div class="stat-val" id="statBand">–</div></div>
@@ -87,6 +93,10 @@
     </section>
 
     <section class="tabpanel hidden" data-panel="presets">
+      <div class="panel-bar">
+        <span class="hint">Noms relevés en rappelant chaque présélection (ceux de l'ampli ne sont pas fiables).</span>
+        <button class="btn btn-mini" id="presetsRefresh">Relire les présélections</button>
+      </div>
       <div class="tiles" id="presetTiles"></div>
     </section>
 

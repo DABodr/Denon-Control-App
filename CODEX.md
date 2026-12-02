@@ -628,6 +628,13 @@ Premier parcours réel, juste après la recherche complète de 21:08 :
 - Défaut corrigé : le retour à la station de départ démarrait avant que l’ampli confirme `DAODR ALP`, et la navigation remettait alors `DAODR MLT`. Chaque `DAODR` attend maintenant la réponse de l’ampli, et le parcours indique l’ordre à rétablir. L’ordre a été remis à la main sur `ALP`.
 - Défaut corrigé : au redémarrage, le serveur réinjectait l’ordre du 01/12 (`data/dab_order.json`) par-dessus l’ordre relevé. Ce fichier ne sert plus qu’au premier lancement.
 
+### Recherche détectée et actualisation automatique (02/12/2026)
+
+- **Détection** : sur le tuner en DAB, si le menu de l’ampli a été ouvert (`MNMEN ON`) dans les 10 dernières minutes et qu’aucun nom de service n’arrive pendant plus de 20 s, l’app considère qu’une recherche est en cours. Un bandeau jaune « Recherche DAB en cours sur l’ampli… » s’affiche sur tous les appareils. Le seuil laisse de la marge : la recherche du 02/12 a duré environ 70 s sans nom, alors qu’un changement de station ne laisse le nom vide que moins d’une seconde.
+- **Fin de la recherche** (un nom de service réapparaît) : l’app attend 3 s, puis, sous sourdine, actualise la liste (parcours rapide) et relit les présélections. Le bandeau suit l’avancement, puis affiche le bilan (services, nouveaux, présélections relues) avec un bouton pour le fermer. Tout clic de station interrompt l’actualisation.
+- **Relecture des présélections** (aussi par un bouton dans l’onglet Présélections) : `OPTPSTUNER ?` donne les présélections utilisées (`OFF`), chacune est rappelée (`TPANnn`) jusqu’au premier `DASTN` non vide, dont le nom remplace l’ancien. Les présélections sautées disparaissent de l’app.
+- Essayé sur le simulateur (recherche factice `XSCAN`), pas encore sur l’ampli. La « Réinitialisation DAB » du menu relance une recherche d’après le manuel : elle devrait être détectée de la même façon, à vérifier.
+
 ### Reste à faire pour l’interface
 
 1. Lancer « Vérifier la réception » pour connaître l’état des 21 nouveaux services (actuellement « Non vérifié »).

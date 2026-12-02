@@ -204,3 +204,15 @@ body.notuner .now-ctrl, body.notuner #qualWrap { opacity: .35; }
 .star.on { color: var(--yellow); }
 .ptag { font-size: 10.5px; font-weight: 700; color: var(--accent); white-space: nowrap; }
 @media (min-width: 561px) { .ptag { display: none; } }
+
+/* Bandeau jaune : recherche DAB détectée et actualisation automatique */
+.banner {
+  position: sticky; top: 61px; z-index: 4; display: flex; align-items: center; gap: 10px;
+  max-width: 980px; margin: 10px auto 0; padding: 10px 14px; border-radius: 8px;
+  background: #f1c40f; color: #1a1500; font-size: 13.5px; font-weight: 600; box-shadow: 0 4px 16px #0006;
+}
+.banner-text { flex: 1; }
+.banner-close { background: none; border: 0; color: #1a1500; font-size: 16px; cursor: pointer; padding: 2px 4px; }
+.banner-spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #1a150055; border-top-color: #1a1500; animation: spin 0.9s linear infinite; flex: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (max-width: 560px) { .banner { margin: 8px 12px 0; top: 57px; } }

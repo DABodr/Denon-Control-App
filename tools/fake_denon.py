@@ -221,6 +221,24 @@ class Amp:
             self.emit(c)
         elif c == "STBY?":
             self.emit("STBY15M")
+        elif c == "OPTPSTUNER ?":
+            self.emit(*[f"OPTPSTUNER{n:02d} {'OFF' if f'{n:02d}' in self.presets else 'ON'}" for n in range(1, 57)])
+        elif c == "XSCAN":                         # réservé aux essais : imite une recherche DAB à la télécommande
+            self.emit("MNMEN ON")
+            await asyncio.sleep(1)
+            self.emit("MNMEN OFF")
+            if self.tuning and not self.tuning.done():
+                self.tuning.cancel()
+            self.da = {"STN": "", "PTY": "None", "ENL": "", "FRQ": "", "QUA": "100", "INF": ""}
+            self.scanning = True
+            for _ in range(13):
+                self.emit_da()
+                await asyncio.sleep(2)
+            self.scanning = False
+            self.preset = None
+            self.tune(3)
+            await asyncio.sleep(0.3)
+            self.emit("TPANOFF")
         elif c == "Z2?":
             self.emit("Z2OFF")
 

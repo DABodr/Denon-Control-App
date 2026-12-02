@@ -46,6 +46,9 @@ class Denon:
         self.step_event = asyncio.Event()
         self.step_task = None
         self.fm_moved = 0.0
+        self.preset_skip = {}               # réponse à OPTPSTUNER ? : n° -> True si sautée
+        self.name_events = 0                # nombre de DASTN non vides reçus
+        self.menu_time = 0.0                # dernier MNMEN ON (menu de l'ampli ouvert)
         self.fix_text = lambda text: text   # rétablit les accents (remplacés par des espaces par l'ampli)
         self.state = {
             "connected": False, "power": None, "zone": None, "source": None,
@@ -57,7 +60,7 @@ class Denon:
             "lock_since": None,
             "sysda": None, "dynvol": None, "dyneq": None, "restorer": None,
             "sound_mode": None, "order": None, "standby": None, "zone2": None,
-            "pending_steps": 0, "nav": None, "walk": None, "last_preset": None, "last_event": None,
+            "pending_steps": 0, "nav": None, "walk": None, "banner": None, "menu": False, "last_preset": None, "last_event": None,
         }
 
     # ------------------------------------------------------------ connexion
@@ -180,6 +183,12 @@ class Denon:
             self._set(sound_mode=s[2:])
         elif s.startswith("STBY"):
             self._set(standby=s[4:])
+        elif s.startswith("MNMEN"):
+            if s.endswith("ON"):
+                self.menu_time = time.monotonic()
+            self._set(menu=s.endswith("ON"))
+        elif re.fullmatch(r"OPTPSTUNER\d{2} (ON|OFF)", s):
+            self.preset_skip[s[10:12]] = s.endswith("ON")
         elif s in ("Z2ON", "Z2OFF"):
             self._set(zone2=s[2:])
 
@@ -195,6 +204,8 @@ class Denon:
         if self.state["band"] is None:
             self._set(band="DAB")
         if key == "name":
+            if value:
+                self.name_events += 1
             if value == "No Service":
                 self._lock("noservice")
                 self._step_done()
