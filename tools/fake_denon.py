@@ -13,7 +13,26 @@ import json
 import pathlib
 import random
 
-SEED = json.loads((pathlib.Path(__file__).resolve().parent.parent / "data" / "seed.json").read_text(encoding="utf-8"))
+DATA = pathlib.Path(__file__).resolve().parent.parent / "data"
+SEED = json.loads((DATA / "seed.json").read_text(encoding="utf-8"))
+ORDER = json.loads((DATA / "dab_order.json").read_text(encoding="utf-8"))["next"]
+
+
+def service_list(nxt, catalogue):
+    """Liste de services dans l'ordre réel relevé (chaînes de liens), « No Service » compris."""
+    by_name = {s["name"]: s for s in catalogue}
+    targets = {b for b in nxt.values()}
+    out, placed = [], set()
+    for head in [a for a in nxt if a not in targets] + list(nxt):
+        cur = head
+        while cur and cur not in placed and cur != "No Service":
+            out.append(by_name.get(cur, {"name": cur, "status": "active"}))
+            placed.add(cur)
+            cur = nxt.get(cur)
+        if cur == "No Service":
+            out.append({"name": "No Service"})
+    out += [s for s in catalogue if s["name"] not in placed]
+    return out
 
 
 def ascii_denon(s):
@@ -26,12 +45,9 @@ class Amp:
         self.power, self.zone, self.source = "ON", "ON", "TUNER"
         self.vol, self.mute, self.band, self.fm_mode = 0.0, False, "DAB", "AUTO"
         self.dynvol, self.dyneq, self.rstr = "MED", "ON", "OFF"
-        cat = sorted(SEED["catalogue"], key=lambda s: s["name"].lower())
-        self.services = []
-        for i, s in enumerate(cat):            # quelques « No Service » intercalés
-            self.services.append(s)
-            if i % 9 == 4:
-                self.services.append({"name": "No Service"})
+        self.lists = {m: service_list(ORDER[m], SEED["catalogue"]) for m in ("ALP", "MLT")}
+        self.order = "ALP"
+        self.services = self.lists["ALP"]
         self.presets = {n: p["name"] for n, p in SEED["presets"].items()}
         self.idx = next(i for i, s in enumerate(self.services) if s["name"] == "NOSTALGIE")
         self.preset = "01"
@@ -196,7 +212,13 @@ class Amp:
         elif c == "MS?":
             self.emit("MSSTEREO")
         elif c == "DAODR ?":
-            self.emit("DAODR ALP")
+            self.emit(f"DAODR {self.order}")
+        elif c in ("DAODR ALP", "DAODR MLT"):
+            name = self.services[self.idx]["name"]
+            self.order = c[6:]
+            self.services = self.lists[self.order]
+            self.idx = next((i for i, x in enumerate(self.services) if x["name"] == name), 0)
+            self.emit(c)
         elif c == "STBY?":
             self.emit("STBY15M")
         elif c == "Z2?":

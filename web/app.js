@@ -41,6 +41,7 @@ function connect() {
   es.addEventListener("hello", (e) => { const d = JSON.parse(e.data); S = d.state; setLib(d); online = true; render(); });
   es.addEventListener("state", (e) => { Object.assign(S, JSON.parse(e.data)); render(); });
   es.addEventListener("library", (e) => { setLib(JSON.parse(e.data)); render(); });
+  es.addEventListener("notice", (e) => { toast(JSON.parse(e.data).message, true); });
   es.onerror = () => { online = false; renderConn(); };
 }
 function setLib(d) { for (const k of ["presets", "catalogue", "fm", "favorites", "settings"]) if (d[k]) L[k] = d[k]; }
@@ -160,6 +161,10 @@ function renderNow() {
   fill.className = "qual-fill " + (q == null ? "na" : q >= 60 ? "" : q >= 35 ? "warn" : "bad");
   $("#qualLabel").textContent = q == null ? (S.lock === "searching" ? "…" : "") : `${q} / 100`;
   $("#pending").textContent = S.pending_steps ? (S.pending_steps > 0 ? `+${S.pending_steps}` : S.pending_steps) : "";
+  if (S.nav && onTuner()) {
+    $("#nowMeta").innerHTML = `Vers <b>${esc(S.nav.target)}</b> · pas ${S.nav.step} / ${S.nav.total}`;
+    $("#pending").textContent = "…";
+  }
   $$("[data-preset-step]").forEach((b) => b.classList.toggle("hidden", fm));
   const cur = currentFav();
   const star = $("#favNow");
@@ -229,15 +234,15 @@ function renderCat() {
   const key = { name: (s) => s.name.toLowerCase(), ensemble: (s) => (s.ensemble || "") + s.name.toLowerCase(), quality: (s) => -(s.quality ?? -1) };
   rows.sort((a, b) => { const x = key[sort](a), y = key[sort](b); return x < y ? -1 : x > y ? 1 : 0; });
   const active = L.catalogue.filter((s) => s.status === "active").length;
-  $("#catHint").textContent = `${rows.length} affichés · ${active} actifs sur ${L.catalogue.length} services connus. Seuls les services en présélection se jouent en un clic.`;
+  $("#catHint").textContent = `${rows.length} affichés · ${active} actifs sur ${L.catalogue.length} services connus. Touchez un service pour l'écouter : direct s'il est en présélection, sinon en quelques secondes en partant de la présélection la plus proche.`;
   $("#catTable tbody").innerHTML = rows.map((s) => {
     const n = presetOf(s.name);
     const st = s.status === "active" ? `<span class="pill ok">Actif</span>` : `<span class="pill warn">Sans son</span>`;
     const cur = onTuner() && S.band === "DAB" && S.dab?.name === s.name;
-    return `<tr class="${cur ? "current" : ""}"><td><b>${esc(s.name)}</b></td><td>${esc(s.ensemble || "–")}</td>
+    return `<tr class="${cur ? "current" : ""} ${S.nav?.target === s.name ? "going" : ""}" data-service="${esc(s.name)}"><td><b>${esc(s.name)}</b></td><td>${esc(s.ensemble || "–")}</td>
       <td class="mono hide-s">${esc((s.freq || "").split(":")[0] || "–")}</td><td>${st}${s.quality != null ? ` <span class="mono">${s.quality}</span>` : ""}</td>
       <td class="mono hide-s">${esc((s.checked || "").slice(5, 16))}</td>
-      <td>${n ? `<button class="btn" data-preset="${n}">P${n} ▶</button>` : ""}</td></tr>`;
+      <td><span class="btn play">${n ? `P${n} ▶` : "▶"}</span></td></tr>`;
   }).join("");
 }
 
@@ -271,7 +276,7 @@ function renderSettings() {
 
 // ------------------------------------------------------------------ interactions
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("button, [data-preset], [data-fav], [data-fm], [data-pfav], [data-fmfav]");
+  const t = e.target.closest("button, [data-preset], [data-fav], [data-fm], [data-pfav], [data-fmfav], [data-service]");
   if (!t) return;
   const ds = t.dataset;
 
@@ -297,6 +302,9 @@ document.addEventListener("click", (e) => {
     if (name !== null) saveFavs(L.favorites.map((x, j) => (j === i ? { ...x, label: name.trim() } : x)));
   } else if (ds.fav && !editFav) {
     play(L.favorites[Number(ds.fav)]);
+  } else if (ds.service) {
+    if (!isOn()) toast("L'ampli est en veille : touchez ⏻ pour l'allumer", true);
+    else act("play_service", { name: ds.service });
   } else if (ds.preset) {
     play({ type: "preset", n: ds.preset });
   } else if (ds.fm) {

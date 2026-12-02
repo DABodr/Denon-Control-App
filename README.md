@@ -30,7 +30,7 @@ sudo systemctl enable --now denon-control
 - Volume (curseur et pas de 0,5 dB) avec un plafond réglable, sourdine.
 - Favoris propres à l'app, triables et renommables, partagés entre tous les appareils (présélections DAB et fréquences FM).
 - Présélections avec leur vrai nom, appris à chaque rappel (les noms renvoyés par l'ampli ne sont pas fiables).
-- Catalogue des services DAB, avec l'option « actifs seulement », mis à jour à chaque station calée.
+- Catalogue des services DAB, avec l'option « actifs seulement », mis à jour à chaque station calée. Chaque service se joue d'un clic : directement s'il est en présélection, sinon en partant de la présélection la plus proche puis pas à pas, d'après l'ordre réel des services relevé dans l'ampli (`data/dab_order.json`).
 - FM : fréquence directe, recherche ou pas de 50 kHz, liste des stations reçues.
 - Réglages audio de la source : Dynamic Volume, Dynamic EQ, Restorer.
 - Maintien en éveil : sur le tuner, l'app empêche la mise en veille automatique (15 min) pendant une durée réglable après la dernière action.
@@ -43,6 +43,7 @@ Un clic sur une station depuis la TV passe d'abord sur le tuner. L'app n'allume 
 - `server/app.py` : serveur HTTP, flux d'état (`/api/events`), actions (`/api/action`), stockage.
 - `web/` : la page (style repris de DABcast).
 - `data/seed.json` : présélections, catalogue DAB et stations FM relevés lors des essais (généré par `tools/seed_from_codex.py` depuis `CODEX.md`).
+- `data/dab_order.json` : ordre réel des services DAB dans l'ampli, extrait des parcours de `data/walks/` par `tools/order_from_walks.py`.
 - `data/store.json` : données de l'app (favoris, catalogue à jour, réglages), créé au premier lancement, non versionné.
 - `tools/fake_denon.py` : simulateur de l'ampli pour développer sans le toucher (`python3 tools/fake_denon.py`, puis `python3 server/app.py --denon 127.0.0.1:2323`).
 

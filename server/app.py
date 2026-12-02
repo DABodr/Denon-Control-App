@@ -5,6 +5,7 @@ Aucune dépendance hors bibliothèque standard.
 """
 import argparse
 import asyncio
+import heapq
 import json
 import logging
 import mimetypes
@@ -19,6 +20,8 @@ WEB = ROOT / "web"
 DATA = ROOT / "data"
 STORE = DATA / "store.json"
 SEED = DATA / "seed.json"
+ORDER_SEED = DATA / "dab_order.json"
+MAX_NAV_STEPS = 40
 
 LIVE_POLL = 5          # s, relecture de DA ? quand quelqu'un utilise la page
 LIVE_WINDOW = 600      # s après la dernière action pour garder la relecture rapide
@@ -33,6 +36,11 @@ DEFAULT_SETTINGS = {
 }
 
 
+def norm(name):
+    """Nom comparable : l'ampli remplace les accents par des espaces."""
+    return "".join(c if ord(c) < 128 else " " for c in (name or "")).strip()
+
+
 class Store:
     """Présélections apprises, catalogue DAB, favoris et réglages (data/store.json)."""
 
@@ -41,6 +49,10 @@ class Store:
         self.data = json.loads(STORE.read_text(encoding="utf-8")) if STORE.exists() else {}
         for key, default in (("presets", {}), ("catalogue", []), ("fm", [])):
             self.data.setdefault(key, seed.get(key, default))
+        order = json.loads(ORDER_SEED.read_text(encoding="utf-8"))["next"] if ORDER_SEED.exists() else {}
+        learned = self.data.setdefault("order", {})
+        for mode in ("ALP", "MLT"):
+            learned[mode] = {**order.get(mode, {}), **learned.get(mode, {})}
         self.data["settings"] = {**DEFAULT_SETTINGS, **self.data.get("settings", {})}
         self.data.setdefault("favorites", [])
         self.save()
@@ -63,6 +75,45 @@ class Store:
                     a == b or (a == " " and ord(b) > 127) for a, b in zip(text, k)):
                 return k
         return text
+
+    def link(self, mode, a, b):
+        """Pas observé : dans l'ordre `mode`, le service suivant `a` est `b`."""
+        a, b = norm(a), norm(b)
+        if mode in self.data["order"] and a and b and self.data["order"][mode].get(a) != b:
+            self.data["order"][mode][a] = b
+            self.save()
+
+    def plan(self, target, current, mode_now):
+        """Chemin le plus court vers `target` : liste d'étapes ("preset", n) / ("order", mode) /
+        ("step", ±1, nom attendu). Départ : la station en cours ou une présélection."""
+        target = norm(target)
+        nxt = {m: {norm(a): norm(b) for a, b in o.items()} for m, o in self.data["order"].items()}
+        prv = {m: {b: a for a, b in o.items() if b != "No Service"} for m, o in nxt.items()}
+        heap, n = [], 0
+        def push(cost, node, path):
+            nonlocal n
+            n += 1
+            heapq.heappush(heap, (cost, n, node, path))
+        if current:
+            push(0, (norm(current), mode_now), [])
+        for num, p in self.data["presets"].items():
+            push(1, (norm(p["name"]), mode_now), [("preset", num)])
+        seen = set()
+        while heap:
+            cost, _, (name, mode), path = heapq.heappop(heap)
+            if (name, mode) in seen or cost > MAX_NAV_STEPS:
+                continue
+            seen.add((name, mode))
+            if name == target:
+                return path
+            for m in nxt:
+                if m != mode:
+                    push(cost + 1, (name, m), path + [("order", m)])
+            for d, table in ((1, nxt[mode]), (-1, prv[mode])):
+                other = table.get(name)
+                if other and other != "No Service":
+                    push(cost + 1, (other, mode), path + [("step", d, other)])
+        return None
 
     @property
     def settings(self):
@@ -99,6 +150,8 @@ class App:
         host, _, port = address.partition(":")
         self.denon = Denon(host, int(port or 23), on_change=self.broadcast_state, on_station=self.station_locked)
         self.denon.fix_text = self.store.restore_accents
+        self.denon.on_step = self.store.link
+        self.nav_task = None
 
     # ------------------------------------------------------------ flux en direct
     def push(self, event, payload):
@@ -159,8 +212,73 @@ class App:
             raise ValueError("l'ampli n'est pas passé sur le tuner")
         await asyncio.sleep(1.5)
 
+    async def navigate(self, target):
+        """Joue un service du catalogue qui n'est pas en présélection : rappel de la présélection
+        la plus proche, puis pas TFANUP/TFANDOWN vérifiés un à un (et changement d'ordre si besoin)."""
+        d, st = self.denon, self.denon.state
+        order_before = st["order"] or "ALP"
+        try:
+            for attempt in range(3):
+                here = st["dab"]["name"] if st["band"] == "DAB" and st["lock"] != "noservice" else None
+                if here and norm(here) == norm(target):
+                    return
+                path = self.store.plan(target, here, st["order"] or "ALP")
+                if path is None:
+                    raise ValueError("chemin inconnu vers ce service : il faudra le chercher avec ◀◀ ▶▶")
+                total = sum(1 for p in path if p[0] == "step")
+                done = 0
+                d._set(nav={"target": target, "step": 0, "total": total})
+                replan = False
+                for step in path:
+                    if step[0] == "preset":
+                        name = self.store.data["presets"][step[1]]["name"]
+                        await d.send(f"TPAN{step[1]}")
+                        for _ in range(40):
+                            await asyncio.sleep(0.1)
+                            if st["preset"] == step[1] and norm(st["dab"]["name"]) == norm(name):
+                                break
+                        await asyncio.sleep(0.5)
+                    elif step[0] == "order":
+                        await d.send(f"DAODR {step[1]}")
+                        for _ in range(20):
+                            await asyncio.sleep(0.1)
+                            if st["order"] == step[1]:
+                                break
+                    else:
+                        got = await d.dab_step(step[1])
+                        done += 1
+                        d._set(nav={"target": target, "step": done, "total": total})
+                        if got is None:
+                            got = await d.dab_step(step[1])     # ignoré pendant un calage : un essai de plus
+                        if got and norm(got) == norm(target):
+                            return
+                        if norm(got) != step[2]:
+                            if not got or got == "No Service":
+                                raise ValueError(f"bloqué sur « {got or 'aucune réponse'} » en chemin")
+                            replan = True                       # la liste a changé : nouveau chemin
+                            break
+                if not replan:
+                    return
+            raise ValueError("service introuvable : la liste de l'ampli a changé")
+        finally:
+            d._set(nav=None)
+            if st["order"] and st["order"] != order_before:
+                await d.send(f"DAODR {order_before}")
+
+    async def _nav_run(self, target):
+        try:
+            await self.navigate(target)
+        except ValueError as e:
+            self.push("notice", {"message": str(e)})
+        except asyncio.CancelledError:
+            raise
+        except ConnectionError:
+            self.push("notice", {"message": "ampli injoignable"})
+
     async def action(self, a):
         self.last_action = time.time()
+        if self.nav_task and not self.nav_task.done() and a.get("action") not in ("volume", "volume_step", "mute", "favorites", "settings"):
+            self.nav_task.cancel()                      # une autre action interrompt la navigation
         d, st, kind = self.denon, self.denon.state, a.get("action")
         limit = float(self.store.settings["volume_limit"])
         if kind == "power":
@@ -187,6 +305,16 @@ class App:
             if st["band"] != "DAB" and not await d.set_band("DAB"):
                 raise ValueError("l'ampli n'a pas accepté le retour en DAB")
             await d.send(f"TPAN{n:02d}")
+        elif kind == "play_service":
+            name = str(a["name"])
+            preset = next((n for n, p in self.store.data["presets"].items() if norm(p["name"]) == norm(name)), None)
+            await self.ensure_tuner()
+            if st["band"] != "DAB" and not await d.set_band("DAB"):
+                raise ValueError("l'ampli n'a pas accepté le retour en DAB")
+            if preset:
+                await d.send(f"TPAN{preset}")
+            else:
+                self.nav_task = asyncio.create_task(self._nav_run(name))
         elif kind == "preset_step":
             await d.send("TPANUP" if a["dir"] > 0 else "TPANDOWN")
         elif kind == "step":

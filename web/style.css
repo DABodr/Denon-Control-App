@@ -137,15 +137,17 @@ input[type=range] { width: 100%; accent-color: var(--accent); height: 28px; }
 .empty { color: var(--muted); font-size: 13px; padding: 18px; text-align: center; border: 1px dashed var(--border); border-radius: 8px; grid-column: 1 / -1; }
 
 /* Tableau */
-.tablewrap { overflow-x: auto; -webkit-overflow-scrolling: touch; max-height: 70vh; }
+.tablewrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .table { width: 100%; border-collapse: collapse; }
 .table th {
-  position: sticky; top: 0; z-index: 2; background: var(--surface2); text-align: left; color: var(--muted);
+  background: var(--surface2); text-align: left; color: var(--muted);
   font-size: 10.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; padding: 8px 7px; white-space: nowrap;
 }
 .table td { padding: 7px; font-size: 13px; border-bottom: 1px solid var(--border); }
 .table tbody tr:hover { background: #94a3b814; }
 .table tr.current { background: #60a5fa26; }
+.table tbody tr[data-service] { cursor: pointer; }
+.table tr.going td { animation: blink 1.2s infinite; }
 .table td.mono { font-family: var(--mono); font-size: 12px; color: var(--muted); }
 .table .btn { padding: 4px 9px; white-space: nowrap; }
 .table td:nth-child(4) { white-space: nowrap; }

@@ -33,10 +33,11 @@ def volume_command(value):
 
 
 class Denon:
-    def __init__(self, host, port=23, on_change=None, on_station=None):
+    def __init__(self, host, port=23, on_change=None, on_station=None, on_step=None):
         self.host, self.port = host, port
         self.on_change = on_change or (lambda changed: None)
         self.on_station = on_station or (lambda info: None)
+        self.on_step = on_step or (lambda order, before, after: None)   # pas TFANUP observé
         self.reader = self.writer = None
         self.connected = False
         self.send_lock = asyncio.Lock()
@@ -56,7 +57,7 @@ class Denon:
             "lock_since": None,
             "sysda": None, "dynvol": None, "dyneq": None, "restorer": None,
             "sound_mode": None, "order": None, "standby": None, "zone2": None,
-            "pending_steps": 0, "last_preset": None, "last_event": None,
+            "pending_steps": 0, "nav": None, "last_preset": None, "last_event": None,
         }
 
     # ------------------------------------------------------------ connexion
@@ -249,16 +250,29 @@ class Denon:
             if self.state["band"] == "FM":
                 await self._fm_step(command)
             else:
-                self.step_event.clear()
-                await self.send(command)
-                try:
-                    await asyncio.wait_for(self.step_event.wait(), STEP_TIMEOUT)
-                    await asyncio.sleep(0.3)
-                except asyncio.TimeoutError:
-                    log.info("pas de changement de station après %s", command)
+                await self.dab_step(direction)
             self.step_queue -= direction
             self._set(pending_steps=self.step_queue)
         self._set(pending_steps=0)
+
+    async def dab_step(self, direction):
+        """Un pas TFANUP (+1) ou TFANDOWN (-1) en DAB. Renvoie le nouveau nom, ou None si
+        l'ampli a ignoré la commande. Le pas observé est transmis à on_step (ordre appris)."""
+        before = self.state["dab"]["name"]
+        self.step_event.clear()
+        await self.send("TFANUP" if direction > 0 else "TFANDOWN")
+        try:
+            await asyncio.wait_for(self.step_event.wait(), STEP_TIMEOUT)
+        except asyncio.TimeoutError:
+            log.info("pas de changement de station après TFAN%s", "UP" if direction > 0 else "DOWN")
+            return None
+        after = self.state["dab"]["name"]
+        if before and before != "No Service" and self.state["order"]:
+            a, b = (before, after) if direction > 0 else (after, before)
+            if direction > 0 or after != "No Service":
+                self.on_step(self.state["order"], a, b)
+        await asyncio.sleep(0.3)
+        return after
 
     async def _fm_step(self, command):
         """En FM, la recherche envoie une série de TFAN… : elle est finie quand ils cessent."""
