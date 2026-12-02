@@ -67,19 +67,31 @@ const presetName = (n) => L.presets[n]?.name || `Présélection ${n}`;
 const presetOf = (name) => Object.keys(L.presets).find((n) => L.presets[n].name === name);
 const fmName = (mhz) => L.fm.find((f) => Math.abs(f.mhz - mhz) < 0.01)?.name;
 
+// Favori d'un service DAB : sa présélection s'il en a une (accès direct), sinon le service (navigation).
+const favOfService = (name) => { const n = presetOf(name); return n ? { type: "preset", n, label: "" } : { type: "service", name, label: "" }; };
+const favNameOf = (f) => (f.type === "service" ? f.name : f.type === "preset" ? L.presets[f.n]?.name : null);
+const isFavService = (name) => L.favorites.some((f) => favNameOf(f) === name);
+function toggleFavService(name) {
+  saveFavs(isFavService(name) ? L.favorites.filter((f) => favNameOf(f) !== name) : [...L.favorites, favOfService(name)]);
+}
+
 function currentFav() {
   if (S.band === "FM" && S.fm_freq) return { type: "fm", mhz: S.fm_freq, label: S.fm_name || fmName(S.fm_freq) || "" };
-  const n = S.preset || presetOf(S.dab?.name);
-  return n ? { type: "preset", n, label: "" } : null;
+  if (S.preset) return { type: "preset", n: S.preset, label: "" };
+  const name = S.dab?.name;
+  return name && name !== "No Service" ? favOfService(name) : null;
 }
-const sameFav = (a, b) => a && b && a.type === b.type && (a.type === "fm" ? Math.abs(a.mhz - b.mhz) < 0.01 : a.n === b.n);
-const isCurrent = (f) => onTuner() && (f.type === "fm" ? S.band === "FM" && Math.abs(S.fm_freq - f.mhz) < 0.01 : S.band === "DAB" && S.preset === f.n);
+const sameFav = (a, b) => a && b && a.type === b.type &&
+  (a.type === "fm" ? Math.abs(a.mhz - b.mhz) < 0.01 : a.type === "service" ? a.name === b.name : a.n === b.n);
+const isCurrent = (f) => onTuner() && (f.type === "fm" ? S.band === "FM" && Math.abs(S.fm_freq - f.mhz) < 0.01
+  : f.type === "service" ? S.band === "DAB" && S.dab?.name === f.name : S.band === "DAB" && S.preset === f.n);
 
 function saveFavs(list) { L.favorites = list; renderFav(); act("favorites", { favorites: list }); }
 
 function play(f) {
   if (!isOn()) return toast("L'ampli est en veille : touchez ⏻ pour l'allumer", true);
   if (f.type === "fm") act("fm_freq", { mhz: f.mhz });
+  else if (f.type === "service") act("play_service", { name: f.name });
   else act("preset", { n: Number(f.n) });
 }
 
@@ -191,7 +203,7 @@ function renderVol() {
 
 function favLabel(f) {
   if (f.label) return f.label;
-  return f.type === "fm" ? fmName(f.mhz) || `${fmt(f.mhz)} MHz` : presetName(f.n);
+  return f.type === "fm" ? fmName(f.mhz) || `${fmt(f.mhz)} MHz` : f.type === "service" ? f.name : presetName(f.n);
 }
 
 function renderFav() {
@@ -200,11 +212,13 @@ function renderFav() {
   $("#favEdit").classList.toggle("hidden", !L.favorites.length);
   $("#favHint").textContent = L.favorites.length ? "" : "";
   if (!L.favorites.length) {
-    box.innerHTML = `<div class="empty">Aucun favori. Touchez ☆ sur la station en cours, ou dans les onglets Présélections et FM.</div>`;
+    box.innerHTML = `<div class="empty">Aucun favori. Touchez ☆ sur la station en cours, ou dans les onglets Présélections, Services DAB et FM.</div>`;
     return;
   }
   box.innerHTML = L.favorites.map((f, i) => {
-    const sub = f.type === "fm" ? `FM ${fmt(f.mhz)}` : `P${f.n} · ${esc(L.presets[f.n]?.ensemble || "DAB")}`;
+    const sub = f.type === "fm" ? `FM ${fmt(f.mhz)}`
+      : f.type === "service" ? esc(L.catalogue.find((c) => c.name === f.name)?.ensemble || "DAB")
+      : `P${f.n} · ${esc(L.presets[f.n]?.ensemble || "DAB")}`;
     const dot = f.type === "preset" && L.presets[f.n] ? `<span class="dot ${L.presets[f.n].sound === false ? "warn" : "ok"}"></span>` : "";
     const edit = editFav ? `<div class="tile-edit">
         <button class="btn" data-fmove="${i}" data-d="-1" ${i === 0 ? "disabled" : ""}>◀</button>
@@ -246,10 +260,11 @@ function renderCat() {
     const st = { active: `<span class="pill ok">Actif</span>`, silent: `<span class="pill warn">Sans son</span>`,
       absent: `<span class="pill off">Absent</span>` }[s.status] || `<span class="pill">Non vérifié</span>`;
     const cur = onTuner() && S.band === "DAB" && S.dab?.name === s.name;
-    return `<tr class="${cur ? "current" : ""} ${S.nav?.target === s.name ? "going" : ""}" data-service="${esc(s.name)}"><td><b>${esc(s.name)}</b></td><td>${esc(s.ensemble || "–")}</td>
-      <td class="mono hide-s">${esc((s.freq || "").split(":")[0] || "–")}</td><td>${st}${s.quality != null ? ` <span class="mono">${s.quality}</span>` : ""}</td>
+    return `<tr class="${cur ? "current" : ""} ${S.nav?.target === s.name ? "going" : ""}" data-service="${esc(s.name)}"><td><b>${esc(s.name)}</b>${n ? ` <span class="ptag">P${n}</span>` : ""}</td><td>${esc(s.ensemble || "–")}</td>
+      <td class="mono hide-s">${esc((s.freq || "").split(":")[0] || "–")}</td><td>${st}${s.quality != null ? ` <span class="mono hide-s">${s.quality}</span>` : ""}</td>
       <td class="mono hide-s">${esc((s.checked || "").slice(5, 16))}</td>
-      <td><span class="btn play">${n ? `P${n} ▶` : "▶"}</span></td></tr>`;
+      <td class="hide-s"><span class="btn play">${n ? `P${n} ▶` : "▶"}</span></td>
+      <td class="star-cell"><button class="star ${isFavService(s.name) ? "on" : ""}" data-sfav="${esc(s.name)}" aria-label="Favori">${isFavService(s.name) ? "★" : "☆"}</button></td></tr>`;
   }).join("");
 }
 
@@ -293,11 +308,15 @@ function renderSettings() {
 
 // ------------------------------------------------------------------ interactions
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("button, [data-preset], [data-fav], [data-fm], [data-pfav], [data-fmfav], [data-service]");
+  const t = e.target.closest("[data-sfav], button, [data-preset], [data-fav], [data-fm], [data-pfav], [data-fmfav], [data-service]");
   if (!t) return;
   const ds = t.dataset;
 
-  if (ds.pfav) {
+  if (ds.sfav) {
+    e.stopPropagation();
+    toggleFavService(ds.sfav);
+    renderCat();
+  } else if (ds.pfav) {
     e.stopPropagation();
     const f = { type: "preset", n: ds.pfav, label: "" };
     const i = L.favorites.findIndex((x) => sameFav(x, f));

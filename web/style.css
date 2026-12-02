@@ -199,3 +199,8 @@ body.notuner .now-ctrl, body.notuner #qualWrap { opacity: .35; }
 .walk { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; margin-bottom: 10px; }
 .walk-text { font-size: 12.5px; color: var(--muted); flex: 1 1 220px; }
 .walk-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.star-cell { width: 36px; text-align: center; padding: 0 !important; }
+.star { background: none; border: 0; color: var(--muted); font-size: 20px; line-height: 1; padding: 8px 6px; cursor: pointer; touch-action: manipulation; }
+.star.on { color: var(--yellow); }
+.ptag { font-size: 10.5px; font-weight: 700; color: var(--accent); white-space: nowrap; }
+@media (min-width: 561px) { .ptag { display: none; } }

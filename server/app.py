@@ -580,6 +580,8 @@ def clean_favorites(favs):
     for f in favs[:100]:
         if f.get("type") == "preset" and 1 <= int(f["n"]) <= 56:
             out.append({"type": "preset", "n": f"{int(f['n']):02d}", "label": str(f.get("label", ""))[:40]})
+        elif f.get("type") == "service" and str(f.get("name", "")).strip():
+            out.append({"type": "service", "name": str(f["name"])[:64], "label": str(f.get("label", ""))[:40]})
         elif f.get("type") == "fm" and 87.5 <= float(f["mhz"]) <= 108:
             out.append({"type": "fm", "mhz": round(float(f["mhz"]), 2), "label": str(f.get("label", ""))[:40]})
     return out
