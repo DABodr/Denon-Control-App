@@ -41,7 +41,7 @@ function connect() {
   es.addEventListener("hello", (e) => { const d = JSON.parse(e.data); S = d.state; setLib(d); online = true; render(); });
   es.addEventListener("state", (e) => { Object.assign(S, JSON.parse(e.data)); render(); });
   es.addEventListener("library", (e) => { setLib(JSON.parse(e.data)); render(); });
-  es.addEventListener("notice", (e) => { toast(JSON.parse(e.data).message, true); });
+  es.addEventListener("notice", (e) => { const n = JSON.parse(e.data); toast(n.message, !n.ok); });
   es.onerror = () => { online = false; renderConn(); };
 }
 function setLib(d) { for (const k of ["presets", "catalogue", "fm", "favorites", "settings"]) if (d[k]) L[k] = d[k]; }
@@ -161,6 +161,10 @@ function renderNow() {
   fill.className = "qual-fill " + (q == null ? "na" : q >= 60 ? "" : q >= 35 ? "warn" : "bad");
   $("#qualLabel").textContent = q == null ? (S.lock === "searching" ? "…" : "") : `${q} / 100`;
   $("#pending").textContent = S.pending_steps ? (S.pending_steps > 0 ? `+${S.pending_steps}` : S.pending_steps) : "";
+  if (S.walk && onTuner()) {
+    $("#nowMeta").innerHTML = `Parcours de la liste (${S.walk.mode === "ALP" ? "alphabétique" : "par multiplex"}) · <b>${S.walk.count}</b> services relevés`;
+    $("#pending").textContent = "…";
+  }
   if (S.nav && onTuner()) {
     $("#nowMeta").innerHTML = `Vers <b>${esc(S.nav.target)}</b> · pas ${S.nav.step} / ${S.nav.total}`;
     $("#pending").textContent = "…";
@@ -229,21 +233,33 @@ function renderCat() {
   const term = $("#catSearch").value.trim().toLowerCase();
   const onlyActive = $("#catActive").checked;
   const sort = $("#catSort").value;
-  let rows = L.catalogue.filter((s) => (!onlyActive || s.status === "active")
+  let rows = L.catalogue.filter((s) => (onlyActive ? s.status === "active" || s.status === "unknown" : s.status !== "absent")
     && (!term || s.name.toLowerCase().includes(term) || (s.ensemble || "").toLowerCase().includes(term)));
   const key = { name: (s) => s.name.toLowerCase(), ensemble: (s) => (s.ensemble || "") + s.name.toLowerCase(), quality: (s) => -(s.quality ?? -1) };
   rows.sort((a, b) => { const x = key[sort](a), y = key[sort](b); return x < y ? -1 : x > y ? 1 : 0; });
   const active = L.catalogue.filter((s) => s.status === "active").length;
+  renderWalk();
   $("#catHint").textContent = `${rows.length} affichés · ${active} actifs sur ${L.catalogue.length} services connus. Touchez un service pour l'écouter : direct s'il est en présélection, sinon en quelques secondes en partant de la présélection la plus proche.`;
   $("#catTable tbody").innerHTML = rows.map((s) => {
     const n = presetOf(s.name);
-    const st = s.status === "active" ? `<span class="pill ok">Actif</span>` : `<span class="pill warn">Sans son</span>`;
+    const st = { active: `<span class="pill ok">Actif</span>`, silent: `<span class="pill warn">Sans son</span>`,
+      absent: `<span class="pill off">Absent</span>` }[s.status] || `<span class="pill">Non vérifié</span>`;
     const cur = onTuner() && S.band === "DAB" && S.dab?.name === s.name;
     return `<tr class="${cur ? "current" : ""} ${S.nav?.target === s.name ? "going" : ""}" data-service="${esc(s.name)}"><td><b>${esc(s.name)}</b></td><td>${esc(s.ensemble || "–")}</td>
       <td class="mono hide-s">${esc((s.freq || "").split(":")[0] || "–")}</td><td>${st}${s.quality != null ? ` <span class="mono">${s.quality}</span>` : ""}</td>
       <td class="mono hide-s">${esc((s.checked || "").slice(5, 16))}</td>
       <td><span class="btn play">${n ? `P${n} ▶` : "▶"}</span></td></tr>`;
   }).join("");
+}
+
+function renderWalk() {
+  const w = S.walk;
+  $("#walkInfo").textContent = w
+    ? `Parcours en cours (${w.mode === "ALP" ? "ordre alphabétique" : "ordre par multiplex"}) : ${w.count} services… ${w.name || ""}`
+    : "Après une recherche DAB faite avec la télécommande, actualisez la liste pour y ajouter les nouveaux services.";
+  $("#walkQuick").classList.toggle("hidden", !!w);
+  $("#walkCheck").classList.toggle("hidden", !!w);
+  $("#walkStop").classList.toggle("hidden", !w);
 }
 
 function renderFm() {
@@ -362,6 +378,13 @@ for (const id of ["#catSearch", "#catActive", "#catSort"]) $(id).addEventListene
 $("#setLimit").addEventListener("change", (e) => act("settings", { volume_limit: Number(e.target.value) }));
 $("#setKeep").addEventListener("change", (e) => act("settings", { keepalive_minutes: Number(e.target.value) }));
 $("#btnRefresh").addEventListener("click", () => act("refresh"));
+$("#walkQuick").addEventListener("click", () => {
+  if (confirm("Parcourir toute la liste DAB de l'ampli (environ 5 min) ?\n\nL'ampli passe en sourdine et change de station en continu, puis revient sur la station actuelle.")) act("walk", { check: false });
+});
+$("#walkCheck").addEventListener("click", () => {
+  if (confirm("Parcourir la liste en vérifiant la réception de chaque service (20 à 30 min) ?\n\nL'ampli passe en sourdine et change de station en continu, puis revient sur la station actuelle.")) act("walk", { check: true });
+});
+$("#walkStop").addEventListener("click", () => act("stop"));
 
 // Raccourcis clavier (Windows)
 document.addEventListener("keydown", (e) => {

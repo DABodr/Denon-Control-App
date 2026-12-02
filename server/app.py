@@ -49,11 +49,12 @@ class Store:
         self.data = json.loads(STORE.read_text(encoding="utf-8")) if STORE.exists() else {}
         for key, default in (("presets", {}), ("catalogue", []), ("fm", [])):
             self.data.setdefault(key, seed.get(key, default))
-        order = json.loads(ORDER_SEED.read_text(encoding="utf-8"))["next"] if ORDER_SEED.exists() else {}
-        learned = self.data.setdefault("order", {})
+        if "order" not in self.data:      # ordre relevé le 01/12, remplacé ensuite par les parcours de l'app
+            seed_order = json.loads(ORDER_SEED.read_text(encoding="utf-8"))["next"] if ORDER_SEED.exists() else {}
+            self.data["order"] = seed_order
         for mode in ("ALP", "MLT"):
-            merged = {**order.get(mode, {}), **learned.get(mode, {})}
-            learned[mode] = {a: b for a, b in merged.items() if a != b}   # liens erronés d'une ancienne version
+            links = self.data["order"].get(mode, {})
+            self.data["order"][mode] = {a: b for a, b in links.items() if a != b}
         self.data["settings"] = {**DEFAULT_SETTINGS, **self.data.get("settings", {})}
         self.data.setdefault("favorites", [])
         self.save()
@@ -76,6 +77,47 @@ class Store:
                     a == b or (a == " " and ord(b) > 127) for a, b in zip(text, k)):
                 return k
         return text
+
+    def apply_walk(self, mode, sequence, details, complete):
+        """Résultat d'un parcours de la liste dans l'ordre `mode` : `sequence` est la suite des
+        services rencontrés (TFANUP), `details` les infos relevées par nom."""
+        today = time.strftime("%Y-%m-%d %H:%M")
+        order = self.data["order"].setdefault(mode, {})
+        if complete:
+            order.clear()
+            if mode == "ALP":                    # l'ordre alphabétique suffit : l'ancien ordre MLT est périmé
+                self.data["order"]["MLT"] = {}
+        links = list(zip(sequence, sequence[1:]))
+        if complete and len(sequence) > 1:
+            links.append((sequence[-1], sequence[0]))   # la liste boucle : le dernier mène au premier
+        for a, b in links:
+            if norm(a) != norm(b):
+                order[norm(a)] = norm(b)
+        cat = self.data["catalogue"]
+        by_name = {norm(e["name"]): e for e in cat}
+        for name, info in details.items():
+            e = by_name.get(norm(name))
+            if e is None:
+                e = {"name": name, "status": "unknown"}
+                cat.append(e)
+                by_name[norm(name)] = e
+            e["listed"] = today
+            if info.get("ensemble") and (not e.get("ensemble") or info.get("status")):
+                e["ensemble"] = info["ensemble"]
+            if info.get("status"):
+                e["status"] = info["status"]
+                e["checked"] = today
+                if info["status"] == "active":
+                    e.update(freq=info.get("freq", e.get("freq")), quality=info.get("quality"))
+            elif e.get("status") == "absent":
+                e["status"] = "unknown"
+        if complete:
+            seen = {norm(n) for n in details}
+            for e in cat:
+                if norm(e["name"]) not in seen:
+                    e["status"] = "absent"
+        cat.sort(key=lambda e: e["name"].lower())
+        self.save()
 
     def link(self, mode, a, b):
         """Pas observé : dans l'ordre `mode`, le service suivant `a` est `b`."""
@@ -153,6 +195,7 @@ class App:
         self.denon.fix_text = self.store.restore_accents
         self.denon.on_step = self.store.link
         self.nav_task = None
+        self.walk_task = None
 
     # ------------------------------------------------------------ flux en direct
     def push(self, event, payload):
@@ -213,11 +256,22 @@ class App:
             raise ValueError("l'ampli n'est pas passé sur le tuner")
         await asyncio.sleep(1.5)
 
-    async def navigate(self, target):
+    async def set_order(self, mode):
+        """DAODR, en attendant la confirmation de l'ampli."""
+        st = self.denon.state
+        if st["order"] == mode:
+            return
+        await self.denon.send(f"DAODR {mode}")
+        for _ in range(30):
+            await asyncio.sleep(0.1)
+            if st["order"] == mode:
+                return
+
+    async def navigate(self, target, restore_order=None):
         """Joue un service du catalogue qui n'est pas en présélection : rappel de la présélection
         la plus proche, puis pas TFANUP/TFANDOWN vérifiés un à un (et changement d'ordre si besoin)."""
         d, st = self.denon, self.denon.state
-        order_before = st["order"] or "ALP"
+        order_before = restore_order or st["order"] or "ALP"
         try:
             for attempt in range(3):
                 here = st["dab"]["name"] if st["band"] == "DAB" and st["lock"] != "noservice" else None
@@ -240,11 +294,7 @@ class App:
                                 break
                         await asyncio.sleep(0.5)
                     elif step[0] == "order":
-                        await d.send(f"DAODR {step[1]}")
-                        for _ in range(20):
-                            await asyncio.sleep(0.1)
-                            if st["order"] == step[1]:
-                                break
+                        await self.set_order(step[1])
                     else:
                         got = await d.dab_step(step[1])
                         done += 1
@@ -261,8 +311,104 @@ class App:
             raise ValueError("service introuvable : la liste de l'ampli a changé")
         finally:
             d._set(nav=None)
-            if st["order"] and st["order"] != order_before:
-                await d.send(f"DAODR {order_before}")
+            await self.set_order(order_before)
+
+    async def walk(self, check):
+        """Parcourt toute la liste DAB de l'ampli dans l'ordre alphabétique, sous sourdine, et remet
+        ensuite la station, la sourdine et l'ordre d'origine.
+
+        L'ordre par multiplex n'est pas parcouru : il ne forme pas une seule boucle (le 02/12, il
+        tournait en rond dans les services d'un multiplex). Après une recherche complète, l'ordre
+        alphabétique fait le tour de toute la liste et suffit à atteindre chaque service."""
+        d, st = self.denon, self.denon.state
+        start = {"name": st["dab"]["name"], "preset": st["preset"], "mute": st["mute"],
+                 "order": st["order"] or "ALP"}
+        if not start["mute"]:
+            await d.send("MUON")
+        modes = ["ALP"]
+        total_seen = set()
+        interrupted = False
+        try:
+            for mode in modes:
+                await self.set_order(mode)
+                if st["lock"] == "noservice" or not st["dab"]["name"]:
+                    await d.send("TPAN01")
+                    await asyncio.sleep(1.5)
+                first = st["dab"]["name"]
+                details, sequence, complete = {}, [first], False
+                details[first] = await self._walk_info(check)
+                for direction in (1, -1):
+                    for _ in range(250):
+                        d._set(walk={"mode": mode, "count": len(details), "name": st["dab"]["name"],
+                                     "check": check, "total": len(total_seen | set(details))})
+                        got = await d.dab_step(direction)
+                        if not got or got == "No Service":
+                            break
+                        if direction > 0 and norm(got) == norm(first):
+                            complete = True             # tour complet de la liste
+                            break
+                        if got in details and direction < 0:
+                            break
+                        details[got] = await self._walk_info(check)
+                        if direction > 0:
+                            sequence.append(got)
+                        else:
+                            sequence.insert(0, got)
+                    if complete:
+                        break
+                    # bloqué vers l'avant (No Service) : repartir du premier service vers l'arrière
+                    await self._goto_name(first)
+                total_seen |= set(details)
+                self.store.apply_walk(mode, sequence, details, complete)
+                log.info("parcours %s : %d services, tour complet : %s", mode, len(details), complete)
+            self.push("library", self.library())
+            self.push("notice", {"message": f"Liste actualisée : {len(total_seen)} services", "ok": True})
+        except asyncio.CancelledError:
+            interrupted = True          # l'utilisateur a choisi une autre station : on la laisse
+            self.push("notice", {"message": "Parcours interrompu", "ok": True})
+            raise
+        finally:
+            d._set(walk=None)
+            await self.set_order(start["order"])
+            try:
+                if interrupted:
+                    pass
+                elif start["preset"]:
+                    await d.send(f"TPAN{start['preset']}")
+                elif start["name"] and start["name"] != "No Service":
+                    await self.navigate(start["name"], restore_order=start["order"])
+            finally:
+                if not start["mute"]:
+                    await d.send("MUOFF")
+
+    async def _walk_info(self, check):
+        st = self.denon.state
+        if check:
+            end = time.monotonic() + 12
+            while time.monotonic() < end and st["lock"] == "searching":
+                await asyncio.sleep(0.2)
+        dab = st["dab"]
+        info = {"ensemble": dab["ensemble"]}
+        if check:
+            info["status"] = "active" if st["lock"] == "locked" else "silent"
+            info.update(freq=dab["freq"], quality=dab["quality"])
+        return info
+
+    async def _goto_name(self, name):
+        p = next((n for n, x in self.store.data["presets"].items() if norm(x["name"]) == norm(name)), None)
+        if p:
+            await self.denon.send(f"TPAN{p}")
+            await asyncio.sleep(1.5)
+        else:
+            await self.navigate(name)
+
+    async def _walk_run(self, check):
+        try:
+            await self.walk(check)
+        except ValueError as e:
+            self.push("notice", {"message": str(e)})
+        except ConnectionError:
+            self.push("notice", {"message": "ampli injoignable"})
 
     async def _nav_run(self, target):
         try:
@@ -276,8 +422,10 @@ class App:
 
     async def action(self, a):
         self.last_action = time.time()
-        if self.nav_task and not self.nav_task.done() and a.get("action") not in ("volume", "volume_step", "mute", "favorites", "settings"):
-            self.nav_task.cancel()                      # une autre action interrompt la navigation
+        if a.get("action") not in ("volume", "volume_step", "mute", "favorites", "settings", "refresh"):
+            for task in (self.nav_task, self.walk_task):   # une autre action interrompt navigation et parcours
+                if task and not task.done():
+                    task.cancel()
         d, st, kind = self.denon, self.denon.state, a.get("action")
         limit = float(self.store.settings["volume_limit"])
         if kind == "power":
@@ -304,6 +452,13 @@ class App:
             if st["band"] != "DAB" and not await d.set_band("DAB"):
                 raise ValueError("l'ampli n'a pas accepté le retour en DAB")
             await d.send(f"TPAN{n:02d}")
+        elif kind == "walk":
+            await self.ensure_tuner()
+            if st["band"] != "DAB" and not await d.set_band("DAB"):
+                raise ValueError("l'ampli n'a pas accepté le retour en DAB")
+            self.walk_task = asyncio.create_task(self._walk_run(bool(a.get("check"))))
+        elif kind == "stop":
+            pass                                        # l'arrêt se fait par l'annulation ci-dessus
         elif kind == "play_service":
             name = str(a["name"])
             preset = next((n for n, p in self.store.data["presets"].items() if norm(p["name"]) == norm(name)), None)

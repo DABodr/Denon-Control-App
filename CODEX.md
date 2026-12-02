@@ -616,9 +616,23 @@ Premier essai : échec, arrêt sur NRJ METZ au lieu de NRJ+. Deux défauts, corr
 
 Après correction : NRJ+ atteinte en 1,8 s depuis ODR Media Player.
 
+### Parcours de la liste depuis l’app (02/12/2026)
+
+Onglet « Services DAB », boutons « Actualiser la liste » (environ 1 s par service) et « Vérifier la réception » (attend le calage de chaque service, 12 s au plus). Sous sourdine, avec retour à la station, à la sourdine et à l’ordre d’origine. Tout autre clic de station l’interrompt et laisse la station choisie.
+
+Premier parcours réel, juste après la recherche complète de 21:08 :
+
+- **Ordre alphabétique : tour complet de la liste, 128 services en environ 70 s, sans aucun « No Service ».** La recherche a donc purgé les anciens services. Depuis la présélection la plus proche, tout service est accessible en 6 pas au plus (1,6 en moyenne).
+- **21 services nouveaux** par rapport au catalogue du 01/12 : Big Cactus Radio, EDI ODR MEDIA PL, `Fr quence 3 Gold`, FRANCE MAGHREB 2, FUEGO, Fun Radio, ICI SUD LORRAINE, ItaloPower!, JAZZ RADIO, Joe Gold, KINK, L’essentiel 2, `La 1 re`, La Station B, LN RADIO, LOR’FM, MAGNUM LA RADIO, MaXXima, RADIO RDM, RCF LORRAINE, RPL-INFO-CULTURE. Aucun service ancien n’a disparu. Les noms accentués restent incomplets, puisque l’ampli remplace chaque accent par une espace.
+- **L’ordre par multiplex ne forme pas une boucle unique.** Depuis Crooner Chrismas, `TFANUP` donnait « No Service », et `TFANDOWN` tournait en rond dans les 12 services du multiplex 7B (CROONER RADIO → La Station B → FG REMIX → … → Swiss Pop → CROONER RADIO). Le parcours se limite donc à l’ordre alphabétique. Après un tour complet, l’ancien ordre par multiplex est effacé, et la navigation n’utilise plus que l’ordre alphabétique.
+- Défaut corrigé : le retour à la station de départ démarrait avant que l’ampli confirme `DAODR ALP`, et la navigation remettait alors `DAODR MLT`. Chaque `DAODR` attend maintenant la réponse de l’ampli, et le parcours indique l’ordre à rétablir. L’ordre a été remis à la main sur `ALP`.
+- Défaut corrigé : au redémarrage, le serveur réinjectait l’ordre du 01/12 (`data/dab_order.json`) par-dessus l’ordre relevé. Ce fichier ne sert plus qu’au premier lancement.
+
 ### Reste à faire pour l’interface
 
-1. Essayer la page sur l’ampli avec l’utilisateur : présélections, suivant et précédent, FM, volume, réglages audio (`PSRSTR MODE1` à `MODE3` n’ont jamais été envoyés à l’ampli).
+1. Lancer « Vérifier la réception » pour connaître l’état des 21 nouveaux services (actuellement « Non vérifié »).
+2. Détecter une recherche faite à la télécommande et proposer d’actualiser la liste.
+3. Essayer la page sur l’ampli avec l’utilisateur : présélections, suivant et précédent, FM, volume, réglages audio (`PSRSTR MODE1` à `MODE3` n’ont jamais été envoyés à l’ampli).
 2. Vérifier qu’une relecture de `TFANNAME?` empêche aussi la veille en FM (vérifié seulement avec `DA ?` en DAB).
 3. Vérifier la navigation vers un service hors présélection sur l’ampli, en particulier le changement d’ordre `DAODR` pendant l’écoute.
 4. Enregistrer un service en présélection (`TPANMEM01` à `TPANMEM56`), avec l’accord de l’utilisateur, pour un accès direct aux services les plus écoutés.

@@ -57,7 +57,7 @@ class Denon:
             "lock_since": None,
             "sysda": None, "dynvol": None, "dyneq": None, "restorer": None,
             "sound_mode": None, "order": None, "standby": None, "zone2": None,
-            "pending_steps": 0, "nav": None, "last_preset": None, "last_event": None,
+            "pending_steps": 0, "nav": None, "walk": None, "last_preset": None, "last_event": None,
         }
 
     # ------------------------------------------------------------ connexion

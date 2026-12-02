@@ -91,6 +91,14 @@
     </section>
 
     <section class="tabpanel hidden" data-panel="catalogue">
+      <div class="card walk">
+        <div class="walk-text" id="walkInfo"></div>
+        <div class="walk-btns">
+          <button class="btn btn-mini" id="walkQuick" title="Relève les noms et l'ordre réel des services (environ 1 s par service)">Actualiser la liste</button>
+          <button class="btn btn-mini" id="walkCheck" title="Attend le calage de chaque service pour savoir s'il a du son">Vérifier la réception</button>
+          <button class="btn btn-mini hidden" id="walkStop">Arrêter</button>
+        </div>
+      </div>
       <div class="panel-bar">
         <input type="search" id="catSearch" placeholder="Rechercher un service ou un multiplex" />
         <label class="switch"><input type="checkbox" id="catActive" checked /> <span>Actifs seulement</span></label>
