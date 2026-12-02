@@ -52,7 +52,8 @@ class Store:
         order = json.loads(ORDER_SEED.read_text(encoding="utf-8"))["next"] if ORDER_SEED.exists() else {}
         learned = self.data.setdefault("order", {})
         for mode in ("ALP", "MLT"):
-            learned[mode] = {**order.get(mode, {}), **learned.get(mode, {})}
+            merged = {**order.get(mode, {}), **learned.get(mode, {})}
+            learned[mode] = {a: b for a, b in merged.items() if a != b}   # liens erronés d'une ancienne version
         self.data["settings"] = {**DEFAULT_SETTINGS, **self.data.get("settings", {})}
         self.data.setdefault("favorites", [])
         self.save()
@@ -79,7 +80,7 @@ class Store:
     def link(self, mode, a, b):
         """Pas observé : dans l'ordre `mode`, le service suivant `a` est `b`."""
         a, b = norm(a), norm(b)
-        if mode in self.data["order"] and a and b and self.data["order"][mode].get(a) != b:
+        if mode in self.data["order"] and a and b and a != b and self.data["order"][mode].get(a) != b:
             self.data["order"][mode][a] = b
             self.save()
 
@@ -248,8 +249,6 @@ class App:
                         got = await d.dab_step(step[1])
                         done += 1
                         d._set(nav={"target": target, "step": done, "total": total})
-                        if got is None:
-                            got = await d.dab_step(step[1])     # ignoré pendant un calage : un essai de plus
                         if got and norm(got) == norm(target):
                             return
                         if norm(got) != step[2]:

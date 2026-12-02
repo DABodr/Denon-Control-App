@@ -590,6 +590,32 @@ Code dans `server/` et `web/`, mode d’emploi dans `README.md`. Le serveur tour
 - `MVMAX 85` avec `MV455` sur la TV : nouvelle valeur de `MVMAX`, toujours inexpliquée.
 - Lignes reçues en réponse à `SI?` et `MS?` sur la TV, non utilisées : `SVOFF`, `SVGAME1`, `VSSCHOFF`, `VSVPMAUTO`, `OPALSSET ON`, `OPALSDSP ON`, `OPALSVAL 046` (le réglage de synchronisation audio à 46 ms), `PSDRC OFF`, `PSLFE 00`, `PSBAS 50`, `PSTRE 50`, `OPINFINS…`, `OPINFASP…`.
 
+### Recherche DAB complète lancée à la télécommande (02/12/2026, 21:07)
+
+Enregistrée par une connexion passive au port `23` pendant que l’utilisateur la lançait depuis le menu :
+
+| Heure | Événements |
+| --- | --- |
+| 21:07:23 à 21:07:39 | `MNMEN ON` / `MNMEN OFF` à l’ouverture et à la fermeture du menu. Aucune ligne n’indique la position dans le menu |
+| 21:08:18 à 21:09:29 | Environ 70 s de blocs `DA…` vides (`DASTN` vide, `DAQUA 100`). Ni progression, ni canal balayé, ni nombre de services |
+| 21:09:29 | Fin : calage sur un service (`DASTN  VIRGIN RADIO`, avec une espace en tête) et `TPANOFF` |
+
+Conséquences :
+
+- **Aucune commande de recherche n’a été trouvée.** L’ampli ne renvoie ni les touches de la télécommande ni le contenu du menu. L’API de l’interface web de l’ampli (port `11080`, `ajax/control/get_config?type=10`) ne contient pas non plus de recherche : seulement la bande, les 56 présélections (`ChList`), l’ordre, la compression (`DRC`) et le nom de la station en cours. Piloter le menu à l’aveugle avec les commandes `MN…` serait risqué (la présélection automatique FM est dans les mêmes menus) : non retenu.
+- L’app peut **détecter** une recherche faite à la télécommande (`MNMEN`, puis plus de 20 s sans `DASTN`, puis un service et `TPANOFF`) et proposer ensuite de mettre à jour son catalogue. Pas encore fait.
+- **Les nouveaux services ne sont ajoutés qu’à la recherche complète.** Le service « Crooner Chrismas » ajouté par l’utilisateur au multiplex 7B est apparu dans la liste après la recherche, juste avant CROONER RADIO dans l’ordre alphabétique (`TFANDOWN` depuis la présélection 22 : CROONER RADIO → Crooner Chrismas → Contact MAX). Il est aussi apparu deux services inconnus du catalogue : Direct FM Nancy (multiplex `NANCY 8D6A`, canal 6A) et « EDI ODR MEDIA PL ».
+- **La recherche change l’ordre de la liste.** Le premier essai de navigation réelle vers NRJ+ après la recherche a échoué (voir ci-dessous). L’ordre de `data/dab_order.json` reste utile, mais se corrige au fil des pas observés.
+
+### Premier essai de la navigation sur l’ampli (02/12/2026)
+
+Premier essai : échec, arrêt sur NRJ METZ au lieu de NRJ+. Deux défauts, corrigés :
+
+- `TFANDOWN`, envoyé 0,5 s après le rappel de la présélection 30, a été ignoré pendant le calage, puis l’ampli a renvoyé le même nom. Le serveur comptait tout nouveau `DASTN` comme un pas accompli. Désormais, seul un nom **différent** de celui de départ compte. Sans nom différent en 2,5 s, le serveur attend la fin du calage (12 s au plus) et réessaie une fois.
+- Le serveur avait appris des liens d’un service vers lui-même (« OUI FM dab+ → OUI FM dab+ »). Ils sont maintenant refusés et purgés au démarrage.
+
+Après correction : NRJ+ atteinte en 1,8 s depuis ODR Media Player.
+
 ### Reste à faire pour l’interface
 
 1. Essayer la page sur l’ampli avec l’utilisateur : présélections, suivant et précédent, FM, volume, réglages audio (`PSRSTR MODE1` à `MODE3` n’ont jamais été envoyés à l’ampli).

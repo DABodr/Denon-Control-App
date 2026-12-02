@@ -257,22 +257,47 @@ class Denon:
 
     async def dab_step(self, direction):
         """Un pas TFANUP (+1) ou TFANDOWN (-1) en DAB. Renvoie le nouveau nom, ou None si
-        l'ampli a ignoré la commande. Le pas observé est transmis à on_step (ordre appris)."""
+        l'ampli a ignoré la commande. Le pas observé est transmis à on_step (ordre appris).
+
+        L'ampli ignore TFANUP pendant un calage, puis renvoie parfois le même nom : seul un nom
+        différent compte comme un pas. Sinon, on attend la fin du calage et on réessaie une fois."""
         before = self.state["dab"]["name"]
-        self.step_event.clear()
-        await self.send("TFANUP" if direction > 0 else "TFANDOWN")
-        try:
-            await asyncio.wait_for(self.step_event.wait(), STEP_TIMEOUT)
-        except asyncio.TimeoutError:
-            log.info("pas de changement de station après TFAN%s", "UP" if direction > 0 else "DOWN")
+        command = "TFANUP" if direction > 0 else "TFANDOWN"
+        after = None
+        for attempt in range(2):
+            self.step_event.clear()
+            await self.send(command)
+            after = await self._wait_new_name(before, STEP_TIMEOUT if attempt else 2.5)
+            if after:
+                break
+            log.info("%s ignoré (calage en cours ?), nouvel essai après le calage", command)
+            await self._wait_lock(12)
+        if not after:
             return None
-        after = self.state["dab"]["name"]
-        if before and before != "No Service" and self.state["order"]:
+        if before and before != "No Service" and after != before and self.state["order"]:
             a, b = (before, after) if direction > 0 else (after, before)
             if direction > 0 or after != "No Service":
                 self.on_step(self.state["order"], a, b)
         await asyncio.sleep(0.3)
         return after
+
+    async def _wait_new_name(self, before, timeout):
+        end = time.monotonic() + timeout
+        while (left := end - time.monotonic()) > 0:
+            try:
+                await asyncio.wait_for(self.step_event.wait(), left)
+            except asyncio.TimeoutError:
+                return None
+            self.step_event.clear()
+            name = self.state["dab"]["name"]
+            if name and name != before:
+                return name
+        return None
+
+    async def _wait_lock(self, timeout):
+        end = time.monotonic() + timeout
+        while time.monotonic() < end and self.state["lock"] == "searching":
+            await asyncio.sleep(0.2)
 
     async def _fm_step(self, command):
         """En FM, la recherche envoie une série de TFAN… : elle est finie quand ils cessent."""
