@@ -643,4 +643,4 @@ Premier parcours réel, juste après la recherche complète de 21:08 :
 2. Vérifier qu’une relecture de `TFANNAME?` empêche aussi la veille en FM (vérifié seulement avec `DA ?` en DAB).
 3. Vérifier la navigation vers un service hors présélection sur l’ampli, en particulier le changement d’ordre `DAODR` pendant l’écoute.
 4. Enregistrer un service en présélection (`TPANMEM01` à `TPANMEM56`), avec l’accord de l’utilisateur, pour un accès direct aux services les plus écoutés.
-5. Installer le service systemd (`deploy/denon-control.service`) une fois la page validée.
+5. ~~Installer le service~~ : fait le 03/12/2026, en service utilisateur systemd (`deploy/denon-control.user.service`, mode « linger » déjà actif). Relance automatique vérifiée après un arrêt forcé.

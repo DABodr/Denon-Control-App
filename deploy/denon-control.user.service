@@ -1,0 +1,15 @@
+# Service utilisateur (sans root) : démarre au boot grâce à « loginctl enable-linger ».
+#   cp deploy/denon-control.user.service ~/.config/systemd/user/denon-control.service
+#   systemctl --user daemon-reload && systemctl --user enable --now denon-control
+[Unit]
+Description=Télécommande web du tuner Denon AVR-X2800H
+After=network-online.target
+
+[Service]
+WorkingDirectory=/home/odr/Denon-Control-App
+ExecStart=/usr/bin/python3 server/app.py --denon 192.168.1.156 --port 8095
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

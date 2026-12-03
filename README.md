@@ -15,12 +15,16 @@ Puis ouvrir `http://<adresse du serveur>:8095/`. Sur iPhone, « Partager » puis
 
 Aucune dépendance hors de la bibliothèque standard (Python 3.9 ou plus).
 
-Service permanent (démarrage automatique) :
+Service permanent (démarrage automatique). Installé sur le Pi comme service utilisateur, sans root : le mode « linger » du compte le démarre au boot, sans session ouverte.
 
 ```
-sudo cp deploy/denon-control.service /etc/systemd/system/
-sudo systemctl enable --now denon-control
+cp deploy/denon-control.user.service ~/.config/systemd/user/denon-control.service
+systemctl --user daemon-reload
+systemctl --user enable --now denon-control
+systemctl --user status denon-control       # état ; restart pour relancer après une mise à jour
 ```
+
+Si `loginctl show-user $USER -p Linger` ne répond pas `Linger=yes`, activer le mode avec `sudo loginctl enable-linger $USER`. Une variante en service système est dans `deploy/denon-control.service` (à copier dans `/etc/systemd/system/`, avec sudo).
 
 ## Ce que fait la page
 
