@@ -1,6 +1,7 @@
 """Serveur web de la télécommande Denon : sert la page, l'API et le flux d'état en direct.
 
-Lancement : python3 server/app.py [--denon 192.168.1.156] [--port 8095]
+Lancement : python3 server/app.py [--denon 192.168.1.156] [--port 8095] [--data DOSSIER] [--open]
+Sans --denon, l'adresse de l'ampli se règle dans la page (avec recherche automatique).
 Aucune dépendance hors bibliothèque standard.
 """
 import argparse
@@ -8,17 +9,47 @@ import asyncio
 import heapq
 import json
 import logging
-import mimetypes
+import os
 import pathlib
+import sys
 import time
+import webbrowser
 from urllib.parse import urlsplit
 
 from denon import Denon, volume_command
+from discover import discover
+from version import VERSION
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+# Avec PyInstaller ou une installation, les fichiers de la page sont à côté du serveur.
+ROOT = pathlib.Path(getattr(sys, "_MEIPASS", pathlib.Path(__file__).resolve().parent.parent))
 WEB = ROOT / "web"
-DATA = ROOT / "data"
+DATA = ROOT / "data"           # données de départ (seed), présentes seulement dans le dépôt
 STORE = DATA / "store.json"
+
+CONTENT_TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css",
+                 ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json",
+                 ".ico": "image/x-icon"}   # pas mimetypes : sous Windows le registre peut se tromper
+
+
+def lan_address():
+    """Adresse IP locale de cette machine (aucun paquet n'est envoyé)."""
+    import socket
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("192.0.2.1", 9))
+            return s.getsockname()[0]
+    except OSError:
+        return None
+
+
+def default_data_dir():
+    """Dépôt git : data/ (installation de développement). Sinon le dossier standard du système."""
+    if (ROOT / ".git").exists():
+        return DATA
+    if os.name == "nt":
+        return pathlib.Path(os.environ.get("LOCALAPPDATA", pathlib.Path.home())) / "DenonControl"
+    base = os.environ.get("XDG_DATA_HOME") or pathlib.Path.home() / ".local" / "share"
+    return pathlib.Path(base) / "denon-control"
 SEED = DATA / "seed.json"
 ORDER_SEED = DATA / "dab_order.json"
 MAX_NAV_STEPS = 40
@@ -196,6 +227,7 @@ class App:
         self.store = Store()
         self.clients = set()
         self.last_action = time.time()
+        address = address or self.store.settings.get("denon_host", "")
         host, _, port = address.partition(":")
         self.denon = Denon(host, int(port or 23), on_change=self.broadcast_state, on_station=self.station_locked)
         self.denon.fix_text = self.store.restore_accents
@@ -223,7 +255,7 @@ class App:
     def library(self):
         d = self.store.data
         return {"presets": d["presets"], "catalogue": d["catalogue"], "fm": d["fm"],
-                "favorites": d["favorites"], "settings": d["settings"]}
+                "favorites": d["favorites"], "settings": d["settings"], "version": VERSION}
 
     # ------------------------------------------------------------ relecture
     async def poller(self):
@@ -540,7 +572,8 @@ class App:
 
     async def action(self, a):
         self.last_action = time.time()
-        if a.get("action") not in ("volume", "volume_step", "mute", "favorites", "settings", "refresh", "banner_close"):
+        if a.get("action") not in ("volume", "volume_step", "mute", "favorites", "settings", "refresh",
+                                   "banner_close", "discover"):
             for task in (self.nav_task, self.walk_task, self.scan_task):   # une autre action interrompt navigation et parcours
                 if task and not task.done():
                     task.cancel()
@@ -582,6 +615,8 @@ class App:
             self.walk_task = asyncio.create_task(self._task_run(self.refresh_presets()))
         elif kind == "banner_close":
             d._set(banner=None)
+        elif kind == "discover":
+            return {"devices": await asyncio.to_thread(discover)}
         elif kind == "stop":
             pass                                        # l'arrêt se fait par l'annulation ci-dessus
         elif kind == "play_service":
@@ -631,6 +666,14 @@ class App:
                 s["volume_limit"] = max(0.0, min(80.0, float(a["volume_limit"])))
             if "keepalive_minutes" in a:
                 s["keepalive_minutes"] = max(0, min(720, int(a["keepalive_minutes"])))
+            if "denon_host" in a:
+                host = str(a["denon_host"]).strip()
+                if host and not all(c.isalnum() or c in ".-:" for c in host):
+                    raise ValueError("adresse d'ampli invalide")
+                s["denon_host"] = host
+                s["denon_name"] = str(a.get("denon_name", ""))[:60]
+                h, _, port = host.partition(":")
+                d.set_host(h, int(port or 23))
             self.store.save()
             self.push("library", self.library())
         else:
@@ -655,8 +698,8 @@ class App:
                 return await respond(writer, 200, {"state": self.denon.state, **self.library()})
             if path == "/api/action" and method == "POST":
                 try:
-                    await self.action(json.loads(body or b"{}"))
-                    return await respond(writer, 200, {"ok": True})
+                    result = await self.action(json.loads(body or b"{}"))
+                    return await respond(writer, 200, {"ok": True, **(result or {})})
                 except (ValueError, KeyError, TypeError) as e:
                     return await respond(writer, 400, {"ok": False, "error": str(e)})
                 except ConnectionError as e:
@@ -691,7 +734,7 @@ class App:
         file = (WEB / rel).resolve()
         if WEB not in file.parents or not file.is_file():
             return await respond(writer, 404, {"error": "introuvable"})
-        ctype = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
+        ctype = CONTENT_TYPES.get(file.suffix.lower(), "application/octet-stream")
         if ctype.startswith("text/") or ctype.endswith("javascript"):
             ctype += "; charset=utf-8"
         await respond(writer, 200, file.read_bytes(), ctype)
@@ -721,22 +764,30 @@ async def respond(writer, status, body, ctype="application/json; charset=utf-8")
 
 
 async def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--denon", default="192.168.1.156", help="adresse de l'ampli, avec :port si besoin")
-    ap.add_argument("--port", type=int, default=8095)
+    ap = argparse.ArgumentParser(description=f"Télécommande web du tuner Denon {VERSION}")
+    ap.add_argument("--denon", help="adresse de l'ampli, avec :port si besoin (sinon réglée dans la page)")
+    ap.add_argument("--port", type=int, default=int(os.environ.get("DENON_CONTROL_PORT", 8095)))
     ap.add_argument("--bind", default="0.0.0.0")
-    ap.add_argument("--data", help="dossier des données (store.json)")
+    ap.add_argument("--data", default=os.environ.get("DENON_CONTROL_DATA"), help="dossier des données (store.json)")
+    ap.add_argument("--open", action="store_true", help="ouvrir la page dans le navigateur au démarrage")
     ap.add_argument("--debug", action="store_true")
     args = ap.parse_args()
     logging.basicConfig(level=logging.DEBUG if args.debug else logging.INFO,
                         format="%(asctime)s %(name)s %(message)s")
     global STORE
-    if args.data:
-        STORE = pathlib.Path(args.data) / "store.json"
-        STORE.parent.mkdir(parents=True, exist_ok=True)
-    app = App(args.denon)
+    data_dir = pathlib.Path(args.data) if args.data else default_data_dir()
+    data_dir.mkdir(parents=True, exist_ok=True)
+    STORE = data_dir / "store.json"
+    app = App(args.denon or os.environ.get("DENON_HOST") or "")
     server = await asyncio.start_server(app.handle, args.bind, args.port)
-    log.info("page de contrôle sur http://%s:%s/", args.bind, args.port)
+    log.info("Denon Control %s : page sur http://localhost:%s/ (données : %s)", VERSION, args.port, data_dir)
+    lan = lan_address()
+    if lan:
+        log.info("depuis un autre appareil (iPhone, PC) : http://%s:%s/", lan, args.port)
+    if not app.denon.host:
+        log.info("aucun ampli configuré : ouvrez la page, onglet Réglages")
+    if args.open:
+        webbrowser.open(f"http://localhost:{args.port}/")
     await asyncio.gather(server.serve_forever(), app.denon.run(), app.poller())
 
 

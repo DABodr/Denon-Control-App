@@ -1,0 +1,32 @@
+# Publie une release à chaque étiquette vX.Y.Z : .deb amd64 et arm64, zip Windows portable.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vérifier que l'étiquette correspond à server/version.py
+        run: |
+          V=$(python3 -c 'import sys; sys.path.insert(0, "server"); from version import VERSION; print(VERSION)')
+          if [ "v$V" != "$GITHUB_REF_NAME" ]; then
+            echo "L'étiquette $GITHUB_REF_NAME ne correspond pas à la version $V de server/version.py"; exit 1
+          fi
+
+      - name: Construire les paquets
+        run: packaging/build.sh
+
+      - name: Publier la release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Denon Control ${{ github.ref_name }}
+          body_path: packaging/RELEASE_NOTES.md
+          files: dist/*

@@ -1,0 +1,22 @@
+Denon Control pour Windows
+==========================
+
+Télécommande web du tuner DAB/FM des amplis Denon (et Marantz), utilisable depuis
+ce PC, un iPhone ou tout appareil du réseau local.
+
+Démarrer
+--------
+1. Décompressez le dossier où vous voulez (par exemple Documents).
+2. Double-cliquez sur « Denon Control.bat ». Une fenêtre noire s'ouvre (le serveur)
+   et la page s'affiche dans le navigateur.
+3. Au premier lancement, Windows demande d'autoriser Python sur le réseau :
+   cochez « Réseaux privés » pour que l'iPhone puisse aussi ouvrir la page.
+4. Dans la page : Réglages → Ampli → Rechercher, puis choisissez votre ampli.
+
+La page reste disponible tant que la fenêtre noire est ouverte. Fermez-la pour arrêter.
+
+Depuis l'iPhone : http://<adresse IP de ce PC>:8095/  (la fenêtre noire l'affiche),
+puis « Partager » → « Sur l'écran d'accueil ».
+
+Les favoris et réglages sont enregistrés dans %LOCALAPPDATA%\DenonControl.
+Python est inclus dans le dossier : rien d'autre à installer.

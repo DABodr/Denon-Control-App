@@ -18,7 +18,7 @@
     <div class="brand">
       <img src="icon.svg" class="logo" alt="" />
       <div>
-        <div class="title">Denon AVR-X2800H</div>
+        <div class="title"><span id="ampName">Denon</span><span class="app-version" id="appVersion"></span></div>
         <div class="subtitle"><span class="dot" id="connDot"></span> <span id="connText">Connexion…</span></div>
       </div>
     </div>
@@ -147,6 +147,15 @@
 
     <section class="tabpanel hidden" data-panel="settings">
       <div class="card settings">
+        <div class="set-row">
+          <div><div class="set-title">Ampli</div><div class="set-hint" id="ampHint">Adresse IP de l'ampli Denon ou Marantz sur le réseau.</div></div>
+          <div class="amp-form">
+            <input type="text" id="ampHost" placeholder="192.168.1.20" inputmode="decimal" autocomplete="off" />
+            <button class="btn btn-mini" id="ampSearch">Rechercher</button>
+            <button class="btn btn-mini btn-success" id="ampSave">Enregistrer</button>
+          </div>
+          <div class="amp-found" id="ampFound"></div>
+        </div>
         <div class="set-row">
           <div><div class="set-title">Dynamic Volume</div><div class="set-hint">Compresse la dynamique. Réglage propre à chaque source.</div></div>
           <div class="seg" data-setting="dynvol">

@@ -1,0 +1,20 @@
+[Unit]
+Description=Denon Control : télécommande web du tuner Denon
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=-/etc/default/denon-control
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 /opt/denon-control/server/app.py --data /var/lib/denon-control
+DynamicUser=yes
+StateDirectory=denon-control
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

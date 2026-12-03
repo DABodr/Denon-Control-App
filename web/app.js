@@ -6,7 +6,7 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 let S = {};             // état de l'ampli
-let L = { presets: {}, catalogue: [], fm: [], favorites: [], settings: {} };
+let L = { presets: {}, catalogue: [], fm: [], favorites: [], settings: {}, version: "" };
 let online = false;
 let editFav = false;
 let dragging = false;
@@ -27,7 +27,7 @@ async function act(action, extra = {}) {
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) toast(j.error || `Erreur ${r.status}`, true);
-    return r.ok;
+    return r.ok ? j : false;
   } catch {
     toast("Serveur injoignable", true);
     return false;
@@ -44,7 +44,7 @@ function connect() {
   es.addEventListener("notice", (e) => { const n = JSON.parse(e.data); toast(n.message, !n.ok); });
   es.onerror = () => { online = false; renderConn(); };
 }
-function setLib(d) { for (const k of ["presets", "catalogue", "fm", "favorites", "settings"]) if (d[k]) L[k] = d[k]; }
+function setLib(d) { for (const k of ["presets", "catalogue", "fm", "favorites", "settings", "version"]) if (d[k]) L[k] = d[k]; }
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && (!es || es.readyState === 2)) connect();
 });
@@ -119,9 +119,12 @@ function render() {
 }
 
 function renderConn() {
+  $("#ampName").textContent = L.settings.denon_name || "Denon";
+  $("#appVersion").textContent = L.version ? `v${L.version}` : "";
+  document.title = L.settings.denon_name || "Denon Tuner";
   const ok = online && S.connected;
   $("#connDot").className = "dot " + (ok ? (isOn() ? "ok" : "warn") : "err");
-  $("#connText").textContent = !online ? "Serveur injoignable" : !S.connected ? "Ampli injoignable"
+  $("#connText").textContent = !online ? "Serveur injoignable" : !S.host ? "Aucun ampli configuré" : !S.connected ? "Ampli injoignable"
     : isOn() ? "Allumé" : "En veille";
 }
 
@@ -149,7 +152,12 @@ function renderNow() {
   const d = S.dab || {};
   const pill = $("#lockPill");
   let name, meta = "", q = null;
-  if (!onTuner()) {
+  if (online && !S.host) {
+    pill.textContent = "À configurer";
+    pill.className = "pill warn";
+    name = "Aucun ampli";
+    meta = "Onglet Réglages → Ampli : touchez « Rechercher » pour trouver l'ampli sur le réseau.";
+  } else if (!onTuner()) {
     pill.textContent = isOn() ? "Tuner inactif" : "Veille";
     pill.className = "pill";
     name = isOn() ? `Source ${SOURCES[S.source] || S.source || "–"}` : "Ampli en veille";
@@ -252,7 +260,7 @@ function renderPresets() {
       <span class="dot ${p.sound === false ? "warn" : p.sound ? "ok" : ""}" title="${p.sound === false ? "Pas de son au dernier essai" : p.sound ? "Son au dernier essai" : "Réception non vérifiée"}"></span>
       <div class="tile-num">P${n} <span data-pfav="${n}" style="color:${fav ? "var(--yellow)" : "var(--muted)"}">${fav ? "★" : "☆"}</span></div>
       <div class="tile-name">${esc(p.name)}</div><div class="tile-sub">${esc(p.ensemble || "")}</div></div>`;
-  }).join("") || `<div class="empty">Aucune présélection connue.</div>`;
+  }).join("") || `<div class="empty">Aucune présélection connue. Touchez « Relire les présélections » pour les relever sur l'ampli.</div>`;
 }
 
 function renderCat() {
@@ -266,6 +274,11 @@ function renderCat() {
   rows.sort((a, b) => { const x = key[sort](a), y = key[sort](b); return x < y ? -1 : x > y ? 1 : 0; });
   const active = L.catalogue.filter((s) => s.status === "active").length;
   renderWalk();
+  if (!L.catalogue.length) {
+    $("#catHint").textContent = "Liste vide : touchez « Actualiser la liste » pour relever les services DAB de l'ampli.";
+    $("#catTable tbody").innerHTML = "";
+    return;
+  }
   $("#catHint").textContent = `${rows.length} affichés · ${active} actifs sur ${L.catalogue.length} services connus. Touchez un service pour l'écouter : direct s'il est en présélection, sinon en quelques secondes en partant de la présélection la plus proche.`;
   $("#catTable tbody").innerHTML = rows.map((s) => {
     const n = presetOf(s.name);
@@ -292,6 +305,10 @@ function renderWalk() {
 
 function renderFm() {
   $$("#fmModeSeg button").forEach((b) => b.classList.toggle("active", S.fm_mode === b.dataset.mode));
+  if (!L.fm.length) {
+    $("#fmTiles").innerHTML = `<div class="empty">Aucune station FM enregistrée. Utilisez la fréquence directe ou la recherche (◀◀ ▶▶), puis ☆ sur la station en cours.</div>`;
+    return;
+  }
   $("#fmTiles").innerHTML = L.fm.map((f) => {
     const fav = L.favorites.some((x) => x.type === "fm" && Math.abs(x.mhz - f.mhz) < 0.01);
     return `<div class="tile ${onTuner() && S.band === "FM" && Math.abs(S.fm_freq - f.mhz) < 0.01 ? "current" : ""}" data-fm="${f.mhz}">
@@ -309,6 +326,11 @@ function renderSettings() {
     for (let v = 30; v <= 80; v += 5) lim.add(new Option(`${v - 80} dB (MV${v})`, v));
   }
   if (document.activeElement !== lim) lim.value = String(L.settings.volume_limit ?? 60);
+  const host = $("#ampHost");
+  if (document.activeElement !== host && !host.dataset.edited) host.value = L.settings.denon_host || S.host || "";
+  $("#ampHint").textContent = S.host
+    ? `${S.connected ? "Connecté" : "Injoignable"} : ${S.host}${L.settings.denon_name ? " · " + L.settings.denon_name : ""}`
+    : "Aucun ampli configuré. Touchez « Rechercher » pour le trouver sur le réseau.";
   const keep = $("#setKeep");
   if (document.activeElement !== keep) keep.value = String(L.settings.keepalive_minutes ?? 180);
   $("#setInfo").textContent = [
@@ -410,6 +432,30 @@ for (const id of ["#catSearch", "#catActive", "#catSort"]) $(id).addEventListene
 $("#setLimit").addEventListener("change", (e) => act("settings", { volume_limit: Number(e.target.value) }));
 $("#setKeep").addEventListener("change", (e) => act("settings", { keepalive_minutes: Number(e.target.value) }));
 $("#btnRefresh").addEventListener("click", () => act("refresh"));
+$("#ampHost").addEventListener("input", (e) => { e.target.dataset.edited = "1"; });
+$("#ampSave").addEventListener("click", async () => {
+  const host = $("#ampHost").value.trim();
+  if (await act("settings", { denon_host: host, denon_name: "" })) { delete $("#ampHost").dataset.edited; toast(host ? `Ampli : ${host}` : "Ampli retiré"); }
+});
+$("#ampSearch").addEventListener("click", async () => {
+  const box = $("#ampFound");
+  box.innerHTML = `<span class="hint">Recherche sur le réseau…</span>`;
+  const r = await act("discover");
+  const list = (r && r.devices) || [];
+  box.innerHTML = list.length
+    ? list.map((d) => `<button class="btn" data-amp="${esc(d.host)}" data-amp-name="${esc(d.model || d.name)}">${esc(d.model || d.name)} · ${esc(d.host)}</button>`).join("")
+    : `<span class="hint">Aucun ampli Denon ou Marantz trouvé. Saisissez son adresse IP (menu de l'ampli : Réseau → Informations).</span>`;
+});
+$("#ampFound").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-amp]");
+  if (!b) return;
+  e.stopPropagation();
+  if (await act("settings", { denon_host: b.dataset.amp, denon_name: b.dataset.ampName })) {
+    $("#ampHost").value = b.dataset.amp; delete $("#ampHost").dataset.edited;
+    $("#ampFound").innerHTML = "";
+    toast(`Ampli : ${b.dataset.ampName}`);
+  }
+});
 $("#walkQuick").addEventListener("click", () => {
   if (confirm("Parcourir toute la liste DAB de l'ampli (environ 5 min) ?\n\nL'ampli passe en sourdine et change de station en continu, puis revient sur la station actuelle.")) act("walk", { check: false });
 });

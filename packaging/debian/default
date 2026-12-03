@@ -1,0 +1,7 @@
+# Réglages de Denon Control (relus au redémarrage : sudo systemctl restart denon-control)
+
+# Port de la page web
+DENON_CONTROL_PORT=8095
+
+# Adresse de l'ampli. Laisser vide pour la régler dans la page (Réglages → Ampli → Rechercher).
+DENON_HOST=

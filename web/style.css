@@ -216,3 +216,11 @@ body.notuner .now-ctrl, body.notuner #qualWrap { opacity: .35; }
 .banner-spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #1a150055; border-top-color: #1a1500; animation: spin 0.9s linear infinite; flex: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (max-width: 560px) { .banner { margin: 8px 12px 0; top: 57px; } }
+
+.app-version { font-size: 11px; color: var(--muted); font-weight: 400; margin-left: 6px; }
+.amp-form { display: flex; gap: 6px; flex-wrap: wrap; }
+.amp-form input { width: 150px; }
+.amp-found { flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; }
+.amp-found:empty { display: none; }
+.amp-found .btn { text-align: left; }
+@media (max-width: 560px) { .app-version { display: none; } }

@@ -34,7 +34,7 @@ def volume_command(value):
 
 class Denon:
     def __init__(self, host, port=23, on_change=None, on_station=None, on_step=None):
-        self.host, self.port = host, port
+        self.host, self.port = host or None, port
         self.on_change = on_change or (lambda changed: None)
         self.on_station = on_station or (lambda info: None)
         self.on_step = on_step or (lambda order, before, after: None)   # pas TFANUP observé
@@ -51,7 +51,7 @@ class Denon:
         self.menu_time = 0.0                # dernier MNMEN ON (menu de l'ampli ouvert)
         self.fix_text = lambda text: text   # rétablit les accents (remplacés par des espaces par l'ampli)
         self.state = {
-            "connected": False, "power": None, "zone": None, "source": None,
+            "connected": False, "host": host or None, "power": None, "zone": None, "source": None,
             "volume": None, "volume_max": None, "mute": None,
             "band": None, "fm_mode": None, "preset": None,
             "fm_freq": None, "fm_name": "",
@@ -64,9 +64,19 @@ class Denon:
         }
 
     # ------------------------------------------------------------ connexion
+    def set_host(self, host, port=23):
+        """Change d'ampli : la connexion en cours est fermée, la boucle se reconnecte."""
+        self.host, self.port = host or None, port
+        self._set(host=self.host)
+        if self.writer:
+            self.writer.close()
+
     async def run(self):
         delay = 1
         while True:
+            if not self.host:                    # aucun ampli configuré : attendre le réglage
+                await asyncio.sleep(1)
+                continue
             try:
                 self.reader, self.writer = await asyncio.wait_for(
                     asyncio.open_connection(self.host, self.port), timeout=5)
